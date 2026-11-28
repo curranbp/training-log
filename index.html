@@ -286,8 +286,8 @@ const GROUPS=[
  ['calves','Calves',['Standing calf raise','Seated calf raise','Leg press calf raise']],
  ['core','Core',['Plank','Cable crunch','Hanging leg raise','Ab wheel rollout','Russian twist','Dead bug']]
 ].map(([id,name,ex])=>({id,name,ex:ex.map(n=>({id:n==='Plank'?'core-plank-reps-seconds':id+'-'+slug(n),name:n}))}));
-{const L=GROUPS.find(g=>g.id==='legs'),H=GROUPS.find(g=>g.id==='hams');L.name='Legs';L.ex=L.ex.concat(H.ex);GROUPS.splice(GROUPS.indexOf(H),1)}
-const GALIAS={hams:'legs'};const gidOf=x=>GALIAS[x]||x;
+{const L=GROUPS.find(g=>g.id==='legs');L.name='Legs';['hams','calves'].forEach(k=>{const H=GROUPS.find(g=>g.id===k);L.ex=L.ex.concat(H.ex);GROUPS.splice(GROUPS.indexOf(H),1)})}
+const GALIAS={hams:'legs',calves:'legs'};const gidOf=x=>GALIAS[x]||x;
 const BW=new Set(['chest-push-ups','chest-dips','back-pull-ups','back-back-extension','triceps-bench-dips','hams-glute-bridge','core-plank-reps-seconds','core-hanging-leg-raise','core-ab-wheel-rollout','core-dead-bug']);
 const SEC=new Set(['core-plank-reps-seconds']);
 const isBW=id=>{const o=(D.prefs.bw||{})[id];return o===undefined?BW.has(id):!!o};
@@ -342,7 +342,7 @@ const hidden=()=>D.prefs.hidden||[];
 function exList(g){
   const base=g.ex.filter(e=>!hidden().includes(e.id)).map(e=>({...e,custom:false}));
   const cust=Object.entries(D.lifts).filter(([id,l])=>l.custom&&gidOf(l.group)===g.id&&!l.removed).map(([id,l])=>({id,name:l.name,custom:true}));
-  const all=base.concat(cust),ord=(((D.prefs.order||{})[g.id])||[]).concat(g.id==='legs'?((D.prefs.order||{}).hams||[]):[]);
+  const all=base.concat(cust),ord=(((D.prefs.order||{})[g.id])||[]).concat(g.id==='legs'?[...((D.prefs.order||{}).hams||[]),...((D.prefs.order||{}).calves||[])]:[]);
   if(!ord.length)return all;const ix=id=>{const i=ord.indexOf(id);return i<0?1e6:i};
   return all.map((e,i)=>({e,i})).sort((a,b)=>ix(a.e.id)-ix(b.e.id)||a.i-b.i).map(x=>x.e);
 }
@@ -502,7 +502,7 @@ function importCsv(text){const rows=parseCsv(text);if(!rows.length)throw new Err
   const sess={},cardio=[];let nl=0,nc=0;
   rows.slice(1).forEach(r=>{const type=g(r,'type').toLowerCase(),date=g(r,'date');if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return;
     if(type==='lift'){const name=g(r,'ex');if(!name)return;let id=byName[name.toLowerCase()];
-      if(!id){const gn=g(r,'grp').toLowerCase(),G=GROUPS.find(x=>x.name.toLowerCase()===gn)||(/^(legs \(quads\)|hamstrings & glutes)$/.test(gn)?GROUPS.find(x=>x.id==='legs'):null)||GROUPS.find(x=>x.id==='core');id='c-'+uid();D.lifts[id]={name,group:G.id,custom:true,sessions:[]};byName[name.toLowerCase()]=id}
+      if(!id){const gn=g(r,'grp').toLowerCase(),G=GROUPS.find(x=>x.name.toLowerCase()===gn)||(/^(legs \(quads\)|hamstrings & glutes|calves)$/.test(gn)?GROUPS.find(x=>x.id==='legs'):null)||GROUPS.find(x=>x.id==='core');id='c-'+uid();D.lifts[id]={name,group:G.id,custom:true,sessions:[]};byName[name.toLowerCase()]=id}
       const sec=g(r,'s'),reps=sec!==''?num(sec):num(g(r,'r')),w=num(g(r,'w'));if(!(reps>0))return;
       const k=id+'|'+date,S0=sess[k]||(sess[k]={id,date,sets:[],sec:false,feel:''});const set={w,r:reps,n:num(g(r,'set'))};if(w>0&&g(r,'wis').toLowerCase()==='each')set.e=true;
       S0.sets.push(set);if(sec!=='')S0.sec=true;const f=FEELR[g(r,'felt').toLowerCase()];if(f)S0.feel=f;nl++}
