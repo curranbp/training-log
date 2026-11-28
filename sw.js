@@ -1,6 +1,6 @@
 // Offline support: keeps a copy of the app so it opens at the gym with no signal.
 // Bump VERSION whenever the app files change.
-const VERSION = 'v1';
+const VERSION = 'v2';
 const CACHE = 'training-log-' + VERSION;
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png'];
 
@@ -19,7 +19,7 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   const isPage = req.mode === 'navigate';
-  const isFont = url.host === 'fonts.googleapis.com' || url.host === 'fonts.gstatic.com';
+  const isFont = url.host === 'fonts.googleapis.com' || url.host === 'fonts.gstatic.com' || (url.host === 'www.gstatic.com' && url.pathname.startsWith('/firebasejs/'));
   if (url.origin !== location.origin && !isFont) return;
 
   // Pages: try the network first so updates show up, fall back to the saved copy offline.

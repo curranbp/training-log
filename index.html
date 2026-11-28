@@ -203,6 +203,9 @@ header{padding-top:calc(20px + env(safe-area-inset-top))!important;padding-left:
 @media(max-width:600px){header{padding-top:calc(14px + env(safe-area-inset-top))!important}}
 .wrap{padding-bottom:calc(110px + env(safe-area-inset-bottom))!important}
 .toast{bottom:calc(90px + env(safe-area-inset-bottom))}
+.lnk{background:none;border:0;padding:0;min-height:32px;color:var(--work);font:600 inherit;font-size:inherit;text-decoration:underline;cursor:pointer}
+.sy{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:var(--ok)}.sy-saving,.sy-syncing{background:var(--meal)}.sy-offline{background:var(--mute)}.sy-denied,.sy-error{background:#c0392b}
+input[type=email],input[type=password]{width:100%;font:16px Archivo,sans-serif;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:44px}
 .backup{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.backup .warn{color:#c0392b;font-weight:600}
 @media(prefers-reduced-motion:no-preference){.sheet.open form{animation:up .2s ease-out}@keyframes up{from{transform:translateY(40px);opacity:.4}}.sets li.new{animation:pop .35s ease-out}@keyframes pop{from{background:color-mix(in srgb,var(--work) 25%,transparent)}}}
 @media(max-width:480px){.groups{grid-template-columns:repeat(2,minmax(0,1fr))}#list>li{grid-template-columns:60px minmax(0,1fr) 44px;gap:8px}.t{font-size:17px}.day b{font-size:13px}.hist td,.hist th{padding:9px 4px}.three{grid-template-columns:1fr 1fr}.three>div:last-child{grid-column:1/-1}}
@@ -245,6 +248,15 @@ header{padding-top:calc(20px + env(safe-area-inset-top))!important;padding-left:
   <p style="margin:0;color:var(--mute);font-size:14px">Replaces everything on the days you pick.</p>
   <label>Copy to</label><div class="dpick" id="cdays"></div>
   <div class="row"><span class="sp"></span><button type="button" class="g" data-close>Cancel</button><button type="submit" class="g pri">Copy</button></div>
+</form></div>
+<div class="sheet" id="authSheet"><form id="authf" autocomplete="on">
+  <h3>Sync your log</h3>
+  <p style="margin:0;color:var(--mute);font-size:14px">Sign in on each device with the same email and password to see the same log everywhere. Use a password you don’t use elsewhere.</p>
+  <label for="aemail">Email</label><input type="email" id="aemail" autocomplete="username" inputmode="email" autocapitalize="off">
+  <label for="apass">Password</label><input type="password" id="apass" autocomplete="current-password" minlength="6">
+  <p id="aerr" role="status" style="color:#c0392b;font-size:14px;min-height:20px;margin:8px 0 0"></p><p id="abusy" hidden style="margin:0;color:var(--mute);font-size:14px">Working…</p>
+  <div class="row"><button type="submit" class="g pri">Sign in</button><button type="button" class="g" data-auth="new">Create account</button><span class="sp"></span><button type="button" class="lnk" data-auth="reset">Forgot password?</button></div>
+  <div class="row" style="margin-top:8px"><span class="sp"></span><button type="button" class="g" data-close>Cancel</button></div>
 </form></div>
 <input type="file" id="csvFile" accept=".csv,text/csv" hidden>
 <div class="toast" id="toast"><span id="tmsg"></span><button id="undo">Undo</button></div>
@@ -292,10 +304,11 @@ const cDetail=e=>[e.tm?'Treadmill':'',e.mph?e.mph+' mph ('+paceTxt(num(e.mph))+'
 let D={lifts:{},cardio:{entries:[]},prefs:{hidden:[]},plan:null};
 try{const c=JSON.parse(localStorage.getItem('mwlog')||'null');if(c)D=Object.assign(D,c)}catch(e){}
 let db=null,dbState='loading';
+let fb=null,user=null,syncState='off',unsubs=[];const CQ={};
 const Q={};
 const cacheLocal=()=>{try{localStorage.setItem('mwlog',JSON.stringify(D))}catch(e){}};
 const busy=p=>Q[p]&&(Q[p].busy||Q[p].next);
-function put(path,body){cacheLocal();return;const q=Q[path]||(Q[path]={busy:false,next:null});q.next=clone(body);if(!q.busy)pump(path)}
+function put(path,body){cacheLocal();cloudPut(path,body)}
 async function pump(path){const q=Q[path];q.busy=true;
   while(q.next){const b=q.next;q.next=null;
     try{await db.doc(path).set(b)}catch(e){const c=e&&e.code;
@@ -305,9 +318,10 @@ async function pump(path){const q=Q[path];q.busy=true;
   q.busy=false}
 const liftPath=id=>'lifts/'+id;
 function saveLift(id){put(liftPath(id),D.lifts[id])}
-function setStatus(s){const lb=D.prefs.lastBackup,days=lb?Math.round((pd(today())-pd(lb))/864e5):null,n=Object.values(D.lifts).reduce((t,l)=>t+((l.sessions||[]).length),0)+(D.cardio.entries||[]).length;
-  $('status').innerHTML=n?(lb?(days>14?`<span class="warn">Last backup ${days} days ago.</span> Export a CSV from Trends.`:`Saved on this phone · last backup ${days===0?'today':fd(lb)}`):'<span class="warn">Saved on this phone only.</span> Export a CSV from Trends now and then as a backup.'):'Saved on this phone.';return;$('status').textContent=dbState==='ok'?'Saved to your account, on every device.':dbState==='local'?'Saving on this device only right now.':dbState==='err'?'Some changes may not have saved.':'Connecting…'}
-
+function setStatus(){const el=$('status');if(!el)return;const lb=D.prefs.lastBackup;
+  if(user){const st={ok:'Synced',saving:'Saving…',offline:'Offline · changes sync when you’re back online',syncing:'Syncing…',denied:'Sync blocked: database rules aren’t set up yet',error:'Sync problem · your changes are safe on this phone'}[syncState]||'Synced';
+    el.innerHTML=`<span class="sy sy-${syncState}"></span>${esc(st)} · ${esc(user.email)} · <button class="lnk" id="signOut">Sign out</button>`;return}
+  el.innerHTML=`Saved on this phone only${lb?' · last backup '+(lb===today()?'today':fd(lb)):''} · ${fb===false?'<span class="warn">sync unavailable offline</span>':'<button class="lnk" id="authOpen">Sign in to sync</button>'}`}
 /* ---------- plan state ---------- */
 let S=D.plan;
 if(!S){try{const L=JSON.parse(localStorage.getItem('mwplan')||'null');if(L&&L.items)S=L}catch(e){}}
@@ -661,6 +675,62 @@ setTab(location.hash.slice(1)==='plan'?'plan':'workouts');
 renderW();renderPlan();
 
 /* ---------- connect db ---------- */
+/* ---------- cloud sync (Firebase) ---------- */
+const FB_CFG={apiKey:"AIzaSyDqnnooJ3GsRF-r9M2XCCfR2iK_kx0zatU",authDomain:"training-log-a7f67.firebaseapp.com",projectId:"training-log-a7f67",storageBucket:"training-log-a7f67.firebasestorage.app",messagingSenderId:"174273602164",appId:"1:174273602164:web:e8eed756117bf5523ca721"};
+const FBU='https://www.gstatic.com/firebasejs/13.2.0/';
+async function loadFb(){if(fb)return fb;
+  const [A,U,F]=await Promise.all([import(FBU+'firebase-app.js'),import(FBU+'firebase-auth.js'),import(FBU+'firebase-firestore.js')]);
+  const app=A.initializeApp(FB_CFG),auth=U.getAuth(app);let f;
+  try{f=F.initializeFirestore(app,{localCache:F.persistentLocalCache()})}catch(e){f=F.getFirestore(app)}
+  fb={U,F,auth,f};return fb}
+const fpath=p=>{const [a,b]=p.split('/'),base='users/'+user.uid;return a==='lifts'?base+'/lifts/'+b:base+'/data/'+({cardio:'cardio',config:'prefs',app:'plan'}[a])};
+const cpending=p=>!!CQ[p];
+function cloudPut(path,body){if(!user||!fb)return;const q=CQ[path]||(CQ[path]={});q.body=clone(body);clearTimeout(q.t);
+  q.t=setTimeout(()=>{const b=q.body;delete CQ[path];syncState='saving';setStatus();
+    fb.F.setDoc(fb.F.doc(fb.f,fpath(path)),b).then(()=>{if(!Object.keys(CQ).length){syncState='ok';setStatus()}}).catch(syncErr)},500)}
+function syncErr(e){syncState=e&&e.code==='permission-denied'?'denied':'error';setStatus()}
+function mergePrefs(c,l){const o=Object.assign({},l,c);['bw','sec','each','order','qw'].forEach(k=>{if(l[k]||c[k])o[k]=Object.assign({},l[k],c[k])});
+  o.hidden=[...new Set([...(l.hidden||[]),...(c.hidden||[])])];return o}
+async function startSync(){const {F,f}=fb,base='users/'+user.uid;syncState='syncing';setStatus();
+  try{const flag='mwsync-'+user.uid;
+    if(!localStorage.getItem(flag)){
+      const [ls,cd,pr,pl]=await Promise.all([F.getDocs(F.collection(f,base+'/lifts')),F.getDoc(F.doc(f,base+'/data/cardio')),F.getDoc(F.doc(f,base+'/data/prefs')),F.getDoc(F.doc(f,base+'/data/plan'))]);
+      const cl={};ls.forEach(d=>{cl[d.id]=d.data()});const ids=new Set([...Object.keys(cl),...Object.keys(D.lifts)]);
+      ids.forEach(id=>{const c=cl[id],l=D.lifts[id];if(!l){D.lifts[id]=clone(c);return}
+        const m=Object.assign({},c||{},l),by={};((c&&c.sessions)||[]).forEach(s=>{by[s.date]=s});
+        (l.sessions||[]).forEach(s=>{const o=by[s.date];if(!o||(s.sets||[]).length>=(o.sets||[]).length)by[s.date]=s});
+        m.sessions=Object.values(by);D.lifts[id]=clone(m);put('lifts/'+id,D.lifts[id])});
+      const ce=cd.exists()?(cd.data().entries||[]):[],seen=new Set(ce.map(e=>e.id));
+      D.cardio={entries:ce.concat((D.cardio.entries||[]).filter(e=>!seen.has(e.id)))};put('cardio/log',D.cardio);
+      D.prefs=mergePrefs(pr.exists()?pr.data():{},D.prefs||{});put('config/prefs',D.prefs);
+      if(pl.exists()&&Array.isArray(pl.data().items)){S=clone(pl.data());D.plan=S}else if(D.plan)put('app/plan',S);
+      try{localStorage.setItem(flag,'1')}catch(e){}refresh()}
+    const meta=m=>{syncState=m.hasPendingWrites||Object.keys(CQ).length?'saving':m.fromCache?(navigator.onLine?'syncing':'offline'):'ok';setStatus()};
+    unsubs.push(F.onSnapshot(F.collection(f,base+'/lifts'),{includeMetadataChanges:true},snap=>{
+      snap.docChanges().forEach(ch=>{const id=ch.doc.id;if(cpending('lifts/'+id))return;if(ch.type==='removed')delete D.lifts[id];else D.lifts[id]=clone(ch.doc.data())});
+      meta(snap.metadata);refresh()},syncErr));
+    const sub=(name,key,apply)=>unsubs.push(F.onSnapshot(F.doc(f,base+'/data/'+name),{includeMetadataChanges:true},d=>{if(!cpending(key)&&d.exists())apply(clone(d.data()));meta(d.metadata);refresh()},syncErr));
+    sub('cardio','cardio/log',x=>{D.cardio=x;if(!D.cardio.entries)D.cardio.entries=[]});
+    sub('prefs','config/prefs',x=>{D.prefs=x;if(!D.prefs.hidden)D.prefs.hidden=[]});
+    sub('plan','app/plan',x=>{if(Array.isArray(x.items)){S=x;D.plan=S}});
+  }catch(e){syncErr(e)}}
+function stopSync(){unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];syncState='off';setStatus()}
+function authMsg(e){const c=(e&&e.code)||'';return {'auth/invalid-credential':'Email or password is wrong.','auth/wrong-password':'Email or password is wrong.','auth/user-not-found':'No account with that email. Tap Create account.','auth/email-already-in-use':'That email already has an account. Tap Sign in.','auth/weak-password':'Use at least 6 characters.','auth/invalid-email':'That email doesn’t look right.','auth/network-request-failed':'No connection. Try again when you’re online.','auth/too-many-requests':'Too many tries. Wait a minute and try again.','auth/operation-not-allowed':'Email sign-in isn’t turned on in Firebase yet.'}[c]||'Something went wrong. Try again.'}
+async function doAuth(kind){const em=$('aemail').value.trim(),pw=$('apass').value;$('aerr').textContent='';
+  if(!em){$('aerr').textContent='Enter your email.';return}
+  try{const {U,auth}=await loadFb();
+    if(kind==='reset'){await U.sendPasswordResetEmail(auth,em);$('aerr').textContent='Reset email sent. Check your inbox.';return}
+    if(pw.length<6){$('aerr').textContent='Enter your password (6+ characters).';return}
+    $('abusy').hidden=false;
+    if(kind==='new')await U.createUserWithEmailAndPassword(auth,em,pw);else await U.signInWithEmailAndPassword(auth,em,pw);
+    close();toast(kind==='new'?'Account created. Syncing your log…':'Signed in. Syncing your log…')}
+  catch(e){$('aerr').textContent=fb===null?'Couldn’t reach the sync service. Check your connection.':authMsg(e)}finally{if($('abusy'))$('abusy').hidden=true}}
+document.addEventListener('click',e=>{const t=e.target;
+  if(t.id==='authOpen'){openS('authSheet');setTimeout(()=>$('aemail').focus(),50)}
+  if(t.id==='signOut'&&fb){fb.U.signOut(fb.auth).then(()=>toast('Signed out. Your log stays on this phone.'))}
+  if(t.dataset&&t.dataset.auth)doAuth(t.dataset.auth)});
+$('authf').addEventListener('submit',e=>{e.preventDefault();doAuth('in')});
+loadFb().then(({U,auth})=>U.onAuthStateChanged(auth,u=>{const was=user&&user.uid;user=u;if(u&&u.uid!==was)startSync();else if(!u){stopSync()}setStatus()})).catch(()=>{fb=false;setStatus()});
 const keepEditing=()=>{const a=document.activeElement;return a&&$('wbody').contains(a)&&a.matches('input')};
 function refresh(){if(!keepEditing())renderW();renderPlan();cacheLocal()}
 $('csvFile').addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;
