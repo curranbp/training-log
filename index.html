@@ -384,8 +384,9 @@ function renderMain(){
   const g=GROUPS.find(x=>x.id===gid);
   if(view==='group'){
     let ex=exList(g),lastId=null;
-    if(!editList){let best=null;ex.forEach(e=>{const s=sessions(e.id)[0];if(!s)return;const k=s.date+'|'+String(s.ts||0).padStart(15,'0');if(!best||k>best){best=k;lastId=e.id}});
-      if(lastId)ex=[ex.find(e=>e.id===lastId),...ex.filter(e=>e.id!==lastId)]}
+    if(!editList){const rk=e=>{const s=sessions(e.id)[0];return s?s.date+'|'+String(s.ts||0).padStart(15,'0'):''};
+      ex=ex.map((e,i)=>({e,i,k:rk(e)})).sort((a,b)=>a.k===b.k?a.i-b.i:a.k<b.k?1:-1).map(x=>x.e);
+      if(ex.length&&rk(ex[0]))lastId=ex[0].id}
     B.innerHTML=`<button class="back" data-back="groups">‹ All muscle groups</button>
     <div class="hrow"><h2>${esc(g.name)}</h2><button class="g" id="editList">${editList?'Done editing':'Edit list'}</button></div>
     <ul class="exs" style="margin-top:8px">${ex.map((e,k)=>{const s=sessions(e.id)[0];
