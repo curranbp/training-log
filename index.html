@@ -203,6 +203,7 @@ header{padding-top:calc(20px + env(safe-area-inset-top))!important;padding-left:
 @media(max-width:600px){header{padding-top:calc(14px + env(safe-area-inset-top))!important}}
 .wrap{padding-bottom:calc(110px + env(safe-area-inset-bottom))!important}
 .toast{bottom:calc(90px + env(safe-area-inset-bottom))}
+.lastb{display:inline-block;vertical-align:2px;margin-left:6px;font-size:11px;font-weight:700;line-height:1;padding:3px 7px;border-radius:20px;background:var(--work);color:#fff}
 .lnk{background:none;border:0;padding:0;min-height:32px;color:var(--work);font:600 inherit;font-size:inherit;text-decoration:underline;cursor:pointer}
 .sy{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:var(--ok)}.sy-saving,.sy-syncing{background:var(--meal)}.sy-offline{background:var(--mute)}.sy-denied,.sy-error{background:#c0392b}
 input[type=email],input[type=password]{width:100%;font:16px Archivo,sans-serif;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:44px}
@@ -382,11 +383,13 @@ function renderMain(){
     return}
   const g=GROUPS.find(x=>x.id===gid);
   if(view==='group'){
-    const ex=exList(g);
+    let ex=exList(g),lastId=null;
+    if(!editList){let best=null;ex.forEach(e=>{const s=sessions(e.id)[0];if(!s)return;const k=s.date+'|'+String(s.ts||0).padStart(15,'0');if(!best||k>best){best=k;lastId=e.id}});
+      if(lastId)ex=[ex.find(e=>e.id===lastId),...ex.filter(e=>e.id!==lastId)]}
     B.innerHTML=`<button class="back" data-back="groups">‹ All muscle groups</button>
     <div class="hrow"><h2>${esc(g.name)}</h2><button class="g" id="editList">${editList?'Done editing':'Edit list'}</button></div>
     <ul class="exs" style="margin-top:8px">${ex.map((e,k)=>{const s=sessions(e.id)[0];
-      return `<li><button class="open" data-ex="${esc(e.id)}"><span><b>${esc(e.name)}</b><small>${s?'Last '+fd(s.date)+' · '+(isBW(e.id)?'best':'top')+' set '+esc(setTxt(top(s),unit(e.id))):'Not logged yet'}</small></span></button>${editList?`<button class="mv" data-mv="-1" data-mid="${esc(e.id)}" aria-label="Move ${esc(e.name)} up"${k===0?' disabled':''}>↑</button><button class="mv" data-mv="1" data-mid="${esc(e.id)}" aria-label="Move ${esc(e.name)} down"${k===ex.length-1?' disabled':''}>↓</button><button class="rm" data-rmx="${esc(e.id)}" aria-label="Remove ${esc(e.name)}">✕</button>`:''}</li>`}).join('')||'<li class="empty">No exercises. Add one below.</li>'}</ul>
+      return `<li><button class="open" data-ex="${esc(e.id)}"><span><b>${esc(e.name)}${e.id===lastId?' <span class="lastb">Last done</span>':''}</b><small>${s?'Last '+fd(s.date)+' · '+(isBW(e.id)?'best':'top')+' set '+esc(setTxt(top(s),unit(e.id))):'Not logged yet'}</small></span></button>${editList?`<button class="mv" data-mv="-1" data-mid="${esc(e.id)}" aria-label="Move ${esc(e.name)} up"${k===0?' disabled':''}>↑</button><button class="mv" data-mv="1" data-mid="${esc(e.id)}" aria-label="Move ${esc(e.name)} down"${k===ex.length-1?' disabled':''}>↓</button><button class="rm" data-rmx="${esc(e.id)}" aria-label="Remove ${esc(e.name)}">✕</button>`:''}</li>`}).join('')||'<li class="empty">No exercises. Add one below.</li>'}</ul>
     <form class="addrow" id="addEx"><input type="text" id="newEx" placeholder="Add an exercise to ${esc(g.name)}" aria-label="New exercise name"><button class="g pri" type="submit">Add</button></form>
     <label class="cbx"><input type="checkbox" id="newBW"> No weight (bodyweight, like push-ups)</label>
     ${editList&&hidden().some(h=>g.ex.some(e=>e.id===h))?'<button class="g" id="restore" style="margin-top:10px">Bring back removed built-in exercises</button>':''}`;
