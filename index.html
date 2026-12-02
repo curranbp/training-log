@@ -213,6 +213,7 @@ header{padding-top:calc(20px + env(safe-area-inset-top))!important;padding-left:
 .swx{white-space:nowrap;padding:0 10px}.swx.rec{flex:1.5}
 .swx.go{background:var(--ok)}.swx.stop{background:#c0392b}.swx.rec{background:var(--work)}.swx.rs{flex:0 0 auto;padding:0 16px;background:var(--card);color:var(--ink);border:1px solid var(--line)}
 .swn{margin:8px 0 0;font-size:13px;color:var(--mute)}
+.hist .r .hv{display:block;font-size:16px;font-weight:800;color:var(--ink);margin-top:2px}
 .lnk{background:none;border:0;padding:0;min-height:32px;color:var(--work);font:600 inherit;font-size:inherit;text-decoration:underline;cursor:pointer}
 .sy{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:var(--ok)}.sy-saving,.sy-syncing{background:var(--meal)}.sy-offline{background:var(--mute)}.sy-denied,.sy-error{background:#c0392b}
 input[type=email],input[type=password]{width:100%;font:16px Archivo,sans-serif;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:44px}
@@ -429,7 +430,7 @@ function renderMain(){
   </div>
   <h3>Last ${prev.length||''} time${prev.length===1?'':'s'}</h3>
   ${(bw?prev.length>1:all.reduce((t,s)=>t+s.sets.length,0)>1)?`<div class="fig"><svg id="trend" role="img" aria-label="${bw?'Best set by session':'Weight by reps for each set'}"></svg></div>${legend(exId,cur?logDate:null)}`:''}
-  ${prev.length?`<table class="hist"><thead><tr><th>Date</th><th>${bw?(sec?'Holds (sec)':'Sets (reps)'):'Sets (lb × reps)'}</th><th style="text-align:right">${bw?'Best':'Top'} set</th></tr></thead><tbody>${prev.map(s=>`<tr class="click${s.feel?' fl-'+s.feel:''}" data-date="${s.date}"><td class="d">${fd(s.date)}<small>${esc(ago(s.date))}</small>${feelTag(s.feel)}</td><td class="s">${s.sets.map(x=>esc(setTxt(x,u))).join(', ')}</td><td class="r">${esc(setTxt(top(s),u))}<small>${s.sets.length} sets${vol(s)?' · '+vol(s).toLocaleString()+' lb':''}</small></td></tr>`).join('')}</tbody></table><p class="note">Tap a past session to view or fix it.</p>`:'<p class="nosets">Nothing logged before. Your history will build here.</p>'}`;
+  ${prev.length?`<table class="hist"><thead><tr><th>Date</th><th>${bw?(sec?'Holds (sec)':'Sets (reps)'):'Sets (lb × reps)'}</th><th style="text-align:right">${bw?'Best':'Top'} set</th></tr></thead><tbody>${prev.map(s=>`<tr class="click${s.feel?' fl-'+s.feel:''}" data-date="${s.date}"><td class="d">${fd(s.date)}<small>${esc(ago(s.date))}</small>${feelTag(s.feel)}</td><td class="s">${s.sets.map(x=>esc(setTxt(x,u))).join(', ')}</td><td class="r">${esc(setTxt(top(s),u))}<small>${s.sets.length} sets</small>${vol(s)?`<b class="hv">${vol(s).toLocaleString()} lb</b>`:''}</td></tr>`).join('')}</tbody></table><p class="note">Tap a past session to view or fix it.</p>`:'<p class="nosets">Nothing logged before. Your history will build here.</p>'}`;
   const ts=$('trend');if(ts)chartFor(ts,exId,cur?logDate:null);
 }
 let ros=[];
