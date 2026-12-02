@@ -204,6 +204,15 @@ header{padding-top:calc(20px + env(safe-area-inset-top))!important;padding-left:
 .wrap{padding-bottom:calc(110px + env(safe-area-inset-bottom))!important}
 .toast{bottom:calc(90px + env(safe-area-inset-bottom))}
 .lastb{display:inline-block;vertical-align:2px;margin-left:6px;font-size:11px;font-weight:700;line-height:1;padding:3px 7px;border-radius:20px;background:var(--work);color:#fff}
+.sw{margin-top:12px;background:var(--bg);border:2px solid var(--line);border-radius:16px;padding:14px;text-align:center}
+.sw.on{border-color:var(--ok)}
+.swd{font:800 56px/1 Archivo,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-1px}.swd small{font-size:28px;color:var(--mute)}
+.sw.on .swd{color:var(--ok)}
+.swb{display:flex;gap:8px;margin-top:12px}
+.swx{flex:1;min-height:56px;border-radius:12px;border:0;font:800 18px Archivo,sans-serif;cursor:pointer;color:#fff}
+.swx{white-space:nowrap;padding:0 10px}.swx.rec{flex:1.5}
+.swx.go{background:var(--ok)}.swx.stop{background:#c0392b}.swx.rec{background:var(--work)}.swx.rs{flex:0 0 auto;padding:0 16px;background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.swn{margin:8px 0 0;font-size:13px;color:var(--mute)}
 .lnk{background:none;border:0;padding:0;min-height:32px;color:var(--work);font:600 inherit;font-size:inherit;text-decoration:underline;cursor:pointer}
 .sy{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:var(--ok)}.sy-saving,.sy-syncing{background:var(--meal)}.sy-offline{background:var(--mute)}.sy-denied,.sy-error{background:#c0392b}
 input[type=email],input[type=password]{width:100%;font:16px Archivo,sans-serif;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:44px}
@@ -402,6 +411,7 @@ function renderMain(){
   <div class="logcard">
     <div class="dt"><label for="ldate" style="margin:0">Date</label><input type="date" id="ldate" value="${logDate}" max="${today()}">${logDate!==today()?'<button class="g" id="toToday">Today</button>':''}</div>
     ${bw?'':`<div class="erow"><span>Weight is</span><span class="et" role="group" aria-label="Weight is"><button type="button" data-each="0" class="${ea?'':'on'}" aria-pressed="${!ea}">Total</button><button type="button" data-each="1" class="${ea?'on':''}" aria-pressed="${ea}">Each</button></span><span class="eh">${ea?'per hand / side':'the whole load'}</span></div>`}
+    ${sec?swHtml():''}
     <div class="entry${bw?' one':''}" style="margin-top:12px">
       ${bw?'':`<div class="stp"><small>Weight (lb${ea?' each':''})</small><div><button type="button" data-st="w" data-d="-5" aria-label="Minus 5 lb">−</button><input id="lw" inputmode="decimal" value="${esc(inW)}" placeholder="0" aria-label="Weight in pounds"><button type="button" data-st="w" data-d="5" aria-label="Plus 5 lb">+</button></div></div>`}
       <div class="stp"><small>${sec?'Seconds':'Reps'}</small><div><button type="button" data-st="r" data-d="${sec?-5:-1}" aria-label="${sec?'Minus 5 seconds':'Minus 1 rep'}">−</button><input id="lr" inputmode="numeric" value="${esc(inR)}" placeholder="0" aria-label="Reps"><button type="button" data-st="r" data-d="${sec?5:1}" aria-label="${sec?'Plus 5 seconds':'Plus 1 rep'}">+</button></div>${sec?'<button type="button" class="plus15" data-st="r" data-d="15">+15 sec</button>':''}</div>
@@ -579,6 +589,7 @@ $('wbody').addEventListener('click',e=>{
   if(b=t.closest('[data-cfeel]')){readC();cFeel=cFeel===b.dataset.cfeel?'':b.dataset.cfeel;renderW();return}
   if(b=t.closest('[data-cyc]')){const e=D.cardio.entries.find(x=>x.id===b.dataset.cyc);if(!e)return;const order=['','easy','right','hard'];
     const n=order[(order.indexOf(e.feel||'')+1)%order.length];if(n)e.feel=n;else delete e.feel;put('cardio/log',D.cardio);renderW();return}
+  if(b=t.closest('[data-sw]')){swAct(b.dataset.sw);return}
   if(t.id==='qwEdit'){qwOpen=!qwOpen;renderW();return}
   if(b=t.closest('[data-qstep]')){setQw({step:num(b.dataset.qstep)});return}
   if(t.id==='secToggle'){D.prefs.sec=Object.assign({},D.prefs.sec,{[exId]:!isSec(exId)});put('config/prefs',D.prefs);renderW();return}
@@ -607,6 +618,28 @@ $('wbody').addEventListener('input',e=>{const t=e.target;
   if(t.id==='ldate'&&t.value){logDate=t.value>today()?today():t.value;renderW()}
   if(['cother','cmin','cdist','cnote','cdate','cmph','cinc'].includes(t.id)){readC();if($('ccalc'))$('ccalc').textContent=tmCalc()}});
 function setQw(ch){const c=Object.assign({},qwCfg(exId),ch);c.start=Math.max(0,Math.round(num(c.start)));D.prefs.qw=Object.assign({},D.prefs.qw,{[exId]:{start:c.start,step:c.step}});put('config/prefs',D.prefs);renderW()}
+/* stopwatch for timed exercises */
+let SW={start:0,el:0,run:false,ex:null};try{const x=JSON.parse(localStorage.getItem('mwtimer')||'null');if(x)SW=x}catch(e){}
+let swTick=null,wl=null;
+const swMs=()=>SW.run?SW.el+(Date.now()-SW.start):SW.el;
+const swFmt=ms=>{const t=Math.floor(ms/100),s=Math.floor(t/10),m=Math.floor(s/60);return m+':'+String(s%60).padStart(2,'0')+'<small>.'+(t%10)+'</small>'};
+const swSave=()=>{try{localStorage.setItem('mwtimer',JSON.stringify(SW))}catch(e){}};
+function swHtml(){const mine=SW.ex===exId,ms=mine?swMs():0,run=mine&&SW.run,has=mine&&ms>0;
+  return `<div class="sw${run?' on':''}"><div class="swd" id="swDisp" aria-live="off">${swFmt(ms)}</div>
+  <div class="swb">${run?'<button type="button" class="swx stop" data-sw="stop">Stop</button>'
+    :`<button type="button" class="swx go" data-sw="start">${has?'Resume':'Start'}</button>`}
+  ${!run&&has?`<button type="button" class="swx rec" data-sw="rec">Record ${Math.round(ms/1000)} sec</button><button type="button" class="swx rs" data-sw="reset" aria-label="Reset timer">Reset</button>`:''}</div>
+  ${!mine&&SW.ex&&SW.el+(SW.run?1:0)?`<p class="swn">A timer is ${SW.run?'running':'paused'} on ${esc(exName(SW.ex))}. Starting here resets it.</p>`:''}</div>`}
+function swLoop(){clearInterval(swTick);if(!SW.run)return;swTick=setInterval(()=>{const d=$('swDisp');if(d&&SW.ex===exId)d.innerHTML=swFmt(swMs())},100)}
+async function swWake(on){try{if(on&&navigator.wakeLock&&!wl){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}else if(!on&&wl){await wl.release();wl=null}}catch(e){}}
+function swAct(a){
+  if(a==='start'){if(SW.ex!==exId)SW={start:0,el:0,run:false,ex:exId};SW.start=Date.now();SW.run=true;swWake(true)}
+  else if(a==='stop'){SW.el=swMs();SW.run=false;swWake(false)}
+  else if(a==='reset'){SW={start:0,el:0,run:false,ex:null};swWake(false)}
+  else if(a==='rec'){const s=Math.round(swMs()/1000);if(s<=0)return;inR=String(s);if($('lr'))$('lr').value=inR;SW={start:0,el:0,run:false,ex:null};swSave();swLoop();$('addSet').click();toast('Recorded '+s+' sec');return}
+  swSave();swLoop();renderW()}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&SW.run){swWake(true);swLoop()}});
+swLoop();
 function markQ(){document.querySelectorAll('[data-q]').forEach(b=>b.classList.toggle('on',num(b.dataset.q==='w'?inW:inR)===num(b.dataset.v)))}
 function readC(){const g=id=>$(id)?$(id).value:'';if($('cmin'))cMin=g('cmin');if($('cdist'))cDist=g('cdist');if($('cnote'))cNote=g('cnote');if($('cdate'))cDate=g('cdate')||today();if($('cmph'))cMph=g('cmph');if($('cinc'))cInc=g('cinc');if($('cother'))cOther=g('cother')}
 function tmCalc(){const m=num(cMph),d=num(cDist);if(!(m>0&&d>0))return 'Enter pace and distance';const t=d/m*60;return Math.round(t)+' min · '+paceTxt(m)}

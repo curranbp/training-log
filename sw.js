@@ -1,6 +1,6 @@
 // Offline support: keeps a copy of the app so it opens at the gym with no signal.
 // Bump VERSION whenever the app files change.
-const VERSION = 'v6';
+const VERSION = 'v7';
 const CACHE = 'training-log-' + VERSION;
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png'];
 
