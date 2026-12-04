@@ -122,7 +122,7 @@ tr.fl-easy td:first-child{box-shadow:inset 4px 0 var(--easy)}tr.fl-hard td:first
 .qedit{background:none;border:0;color:var(--work);font:700 14px Archivo,sans-serif;min-height:40px;padding:0 4px;cursor:pointer;text-decoration:underline}
 .qcfg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:10px;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px;margin:4px 0 10px}
 .qcfg small{display:block;font-size:12px;font-weight:600;color:var(--mute);margin-bottom:4px}
-.qsteps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}.qsteps button{min-height:44px;border-radius:10px;border:2px solid var(--line);background:var(--card);color:var(--ink);font:700 14px Archivo,sans-serif;cursor:pointer}.qsteps button.on{background:var(--work);border-color:var(--work);color:#fff}
+.qsteps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}.qsteps button{min-height:44px;border-radius:10px;border:2px solid var(--line);background:var(--card);color:var(--ink);font:700 14px Archivo,sans-serif;cursor:pointer}.qsteps button.on{background:var(--work);border-color:var(--work);color:#fff}
 .entry.one{grid-template-columns:minmax(0,1fr)}
 .swap{display:block;margin:10px auto 0;background:none;border:0;color:var(--work);font:600 14px Archivo,sans-serif;min-height:44px;cursor:pointer;text-decoration:underline}
 .cbx{display:flex;align-items:center;gap:8px;font-weight:400;font-size:15px;min-height:44px;margin:4px 0 0}.cbx input{width:22px;height:22px}
@@ -309,7 +309,7 @@ const unit=id=>isSec(id)?'sec':'reps';
 const QWX={'shoulders-machine-shoulder-press':{start:30,step:10}};
 const qwCfg=id=>{const o=(D.prefs.qw||{})[id];return o&&o.step?o:(QWX[id]||{start:15,step:5})};
 const qwStep=id=>qwCfg(id).step;
-const qwFor=id=>{const c=qwCfg(id),a=[];for(let i=0;i<13;i++)a.push(c.start+i*c.step);return a};
+const qwFor=id=>{const c=qwCfg(id),a=[];for(let i=0;i<13;i++)a.push(Math.round((c.start+i*c.step)*10)/10);return a};
 const QR=[8,10,12,15],QS=[30,45,60,90];
 const ACTS=['Walk','Run','Bike','Elliptical'],TMA=['Walk','Run'];
 const paceTxt=mph=>{if(!(mph>0))return '';const m=60/mph,mm=Math.floor(m),ss=Math.round((m-mm)*60);return (ss===60?mm+1+':00':mm+':'+String(ss).padStart(2,'0'))+' /mi'};
@@ -420,8 +420,8 @@ function renderMain(){
       <div class="stp"><small>${sec?'Seconds':'Reps'}</small><div><button type="button" data-st="r" data-d="${sec?-5:-1}" aria-label="${sec?'Minus 5 seconds':'Minus 1 rep'}">−</button><input id="lr" inputmode="numeric" value="${esc(inR)}" placeholder="0" aria-label="Reps"><button type="button" data-st="r" data-d="${sec?5:1}" aria-label="${sec?'Plus 5 seconds':'Plus 1 rep'}">+</button></div>${sec?'<button type="button" class="plus15" data-st="r" data-d="15">+15 sec</button>':''}</div>
     </div>
     ${bw?'':`<div class="quick"><div class="qh"><small>Quick weight (lb) · from ${qwCfg(exId).start} by ${qwCfg(exId).step}</small><button type="button" class="qedit" id="qwEdit" aria-expanded="${qwOpen}">${qwOpen?'Done':'Change'}</button></div>
-    ${qwOpen?`<div class="qcfg"><div><small>Start at (lb)</small><input type="number" id="qwStart" inputmode="numeric" min="0" step="5" value="${qwCfg(exId).start}"></div>
-      <div><small>Step</small><div class="qsteps">${[5,10,15].map(s=>`<button type="button" data-qstep="${s}" class="${qwCfg(exId).step===s?'on':''}">${s} lb</button>`).join('')}</div></div></div>`:''}<div class="qrow" id="qw">${qwFor(exId).map(v=>`<button type="button" data-q="w" data-v="${v}" class="${num(inW)===v?'on':''}">${v}</button>`).join('')}</div></div>`}
+    ${qwOpen?`<div class="qcfg"><div><small>Start at (lb)</small><input type="number" id="qwStart" inputmode="decimal" min="0" step="2.5" value="${qwCfg(exId).start}"></div>
+      <div><small>Step (lb)</small><div class="qsteps">${[2.5,5,10,15].map(s=>`<button type="button" data-qstep="${s}" class="${qwCfg(exId).step===s?'on':''}">${s}</button>`).join('')}</div></div></div>`:''}<div class="qrow" id="qw">${qwFor(exId).map(v=>`<button type="button" data-q="w" data-v="${v}" class="${num(inW)===v?'on':''}">${v}</button>`).join('')}</div></div>`}
     <div class="quick"><small>Quick ${sec?'seconds':'reps'}</small><div class="qrow" id="qr">${(sec?QS:QR).map(v=>`<button type="button" data-q="r" data-v="${v}" class="${num(inR)===v?'on':''}">${v}</button>`).join('')}</div></div>
     <button class="big" id="addSet">Add set ${cur?cur.sets.length+1:1}</button>
     ${cur?`<div class="dtot"><span>${logDate===today()?'Total today':'Total '+fd(logDate)}</span><b>${bw?cur.sets.reduce((t,x)=>t+x.r,0).toLocaleString()+' '+u:vol(cur).toLocaleString()+' lb'}</b><small>${cur.sets.length} set${cur.sets.length>1?'s':''}${!bw&&cur.sets.some(x=>x.e)?' · each-side sets counted ×2':''}</small></div>`:''}
@@ -621,7 +621,7 @@ $('wbody').addEventListener('input',e=>{const t=e.target;
   if(t.id==='lw'){inW=t.value;markQ()}if(t.id==='lr'){inR=t.value;markQ()}
   if(t.id==='ldate'&&t.value){logDate=t.value>today()?today():t.value;renderW()}
   if(['cother','cmin','cdist','cnote','cdate','cmph','cinc'].includes(t.id)){readC();if($('ccalc'))$('ccalc').textContent=tmCalc()}});
-function setQw(ch){const c=Object.assign({},qwCfg(exId),ch);c.start=Math.max(0,Math.round(num(c.start)));D.prefs.qw=Object.assign({},D.prefs.qw,{[exId]:{start:c.start,step:c.step}});put('config/prefs',D.prefs);renderW()}
+function setQw(ch){const c=Object.assign({},qwCfg(exId),ch);c.start=Math.max(0,Math.round(num(c.start)*2)/2);D.prefs.qw=Object.assign({},D.prefs.qw,{[exId]:{start:c.start,step:c.step}});put('config/prefs',D.prefs);renderW()}
 /* stopwatch for timed exercises */
 let SW={start:0,el:0,run:false,ex:null};try{const x=JSON.parse(localStorage.getItem('mwtimer')||'null');if(x)SW=x}catch(e){}
 let swTick=null,wl=null;
