@@ -214,6 +214,8 @@ header{padding-top:calc(20px + env(safe-area-inset-top))!important;padding-left:
 .swx.go{background:var(--ok)}.swx.stop{background:#c0392b}.swx.rec{background:var(--work)}.swx.rs{flex:0 0 auto;padding:0 16px;background:var(--card);color:var(--ink);border:1px solid var(--line)}
 .swn{margin:8px 0 0;font-size:13px;color:var(--mute)}
 .hist .r .hv{display:block;font-size:16px;font-weight:800;color:var(--ink);margin-top:2px}
+.dtot{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;margin-top:12px;padding:10px 12px;background:var(--bg);border-radius:12px}
+.dtot span{font-size:14px;font-weight:600;color:var(--mute)}.dtot b{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums}.dtot small{flex-basis:100%;font-size:12px;color:var(--mute)}
 .lnk{background:none;border:0;padding:0;min-height:32px;color:var(--work);font:600 inherit;font-size:inherit;text-decoration:underline;cursor:pointer}
 .sy{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:var(--ok)}.sy-saving,.sy-syncing{background:var(--meal)}.sy-offline{background:var(--mute)}.sy-denied,.sy-error{background:#c0392b}
 input[type=email],input[type=password]{width:100%;font:16px Archivo,sans-serif;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:44px}
@@ -422,6 +424,7 @@ function renderMain(){
       <div><small>Step</small><div class="qsteps">${[5,10,15].map(s=>`<button type="button" data-qstep="${s}" class="${qwCfg(exId).step===s?'on':''}">${s} lb</button>`).join('')}</div></div></div>`:''}<div class="qrow" id="qw">${qwFor(exId).map(v=>`<button type="button" data-q="w" data-v="${v}" class="${num(inW)===v?'on':''}">${v}</button>`).join('')}</div></div>`}
     <div class="quick"><small>Quick ${sec?'seconds':'reps'}</small><div class="qrow" id="qr">${(sec?QS:QR).map(v=>`<button type="button" data-q="r" data-v="${v}" class="${num(inR)===v?'on':''}">${v}</button>`).join('')}</div></div>
     <button class="big" id="addSet">Add set ${cur?cur.sets.length+1:1}</button>
+    ${cur?`<div class="dtot"><span>${logDate===today()?'Total today':'Total '+fd(logDate)}</span><b>${bw?cur.sets.reduce((t,x)=>t+x.r,0).toLocaleString()+' '+u:vol(cur).toLocaleString()+' lb'}</b><small>${cur.sets.length} set${cur.sets.length>1?'s':''}${!bw&&cur.sets.some(x=>x.e)?' · each-side sets counted ×2':''}</small></div>`:''}
     <ol class="sets" style="margin-top:14px">${cur?cur.sets.map((s,i)=>`<li class="${i===lastAdded?'new':''}"><span class="n">${i+1}</span><span class="v">${s.w>0?s.w+' <small>lb'+(s.e?' each':'')+'</small> × ':''}${s.r} <small>${unit(exId)}</small></span><button class="rm" data-rms="${i}" aria-label="Delete set ${i+1}">✕</button></li>`).join(''):''}</ol>
     ${cur?`<div class="feel"><small>How did it feel?</small>${feelPick(cur.feel,'data-feel')}</div>`:''}
     ${cur?'':'<p class="nosets">No sets yet for '+(logDate===today()?'today':fd(logDate,{weekday:'short',month:'short',day:'numeric'}))+'.</p>'}
