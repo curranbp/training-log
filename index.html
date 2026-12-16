@@ -236,6 +236,7 @@ header{padding-top:calc(20px + env(safe-area-inset-top))!important;padding-left:
 .ts1{display:inline-block;vertical-align:1px;margin-left:6px;font-size:12px;font-weight:700;color:var(--band);background:color-mix(in srgb,var(--band) 12%,var(--bg));padding:2px 7px;border-radius:20px;font-variant-numeric:tabular-nums}
 .wbars{margin:8px 0 0}.wbr{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:8px;align-items:center;padding:4px 0;font-size:13px}
 .wd{color:var(--mute);font-variant-numeric:tabular-nums}.wt{height:12px;background:var(--line);border-radius:6px;overflow:hidden}.wt i{display:block;height:100%;background:var(--band);border-radius:6px}.wv{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.autot{display:inline-block;margin-left:4px;font-size:11px;font-weight:700;padding:2px 6px;border-radius:20px;background:color-mix(in srgb,var(--meal) 18%,var(--bg));color:var(--meal);vertical-align:1px}
 .lnk{background:none;border:0;padding:0;min-height:32px;color:var(--work);font:600 inherit;font-size:inherit;text-decoration:underline;cursor:pointer}
 .sy{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:var(--ok)}.sy-saving,.sy-syncing{background:var(--meal)}.sy-offline{background:var(--mute)}.sy-denied,.sy-error{background:#c0392b}
 input[type=email],input[type=password]{width:100%;font:16px Archivo,sans-serif;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:44px}
@@ -395,15 +396,18 @@ function renderW(){renderMain();$('wbody').insertAdjacentHTML('beforeend',summar
 const WK=()=>{if(!D.workouts||!Array.isArray(D.workouts.list))D.workouts={list:[]};return D.workouts.list};
 const tfmt=ts=>{const x=new Date(ts);return x.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}).toLowerCase().replace(' ',' ')};
 const dur=ms=>{const m=Math.max(1,Math.round(ms/60000)),h=Math.floor(m/60);return h?h+' h '+(m%60)+' min':m+' min'};
-const wkEnd=w=>w.end||w.last||w.start;
+const wkEnd=w=>w.end||w.last||w.start;const WK_IDLE=10*60000;
+const autoTag='<span class="autot">auto-ended</span>';
 function wkOpen(){const L=WK(),w=L[L.length-1];if(!w||w.end)return null;
-  if(w.date!==today()||Date.now()-w.last>3*3600e3){w.end=w.last;put('workouts/log',D.workouts);return null}return w}
+  if(w.date!==today()||Date.now()-w.last>WK_IDLE){w.end=w.last;w.auto=true;put('workouts/log',D.workouts);return null}return w}
 function wkTouch(){const now=Date.now();let w=wkOpen();
   if(!w){w={id:uid(),date:today(),start:now,last:now};WK().push(w)}else w.last=now;put('workouts/log',D.workouts)}
 function wkFinish(){const w=wkOpen();if(!w)return;w.end=Date.now();put('workouts/log',D.workouts);RT=null;rtSave();rtLoop();renderW();toast('Workout ended · '+dur(w.end-w.start))}
 function wkCard(){const w=wkOpen();if(!w)return '';
-  return `<div class="wkbar"><div><b>Workout in progress</b><small>Started ${tfmt(w.start)} · <span id="wkEl">${dur(Date.now()-w.start)}</span> so far</small></div><button type="button" class="g wkend" id="endWorkout">End workout</button></div>`}
-setInterval(()=>{const e=$('wkEl'),w=e&&wkOpen();if(w)e.textContent=dur(Date.now()-w.start)},30000);
+  return `<div class="wkbar"><div><b>Workout in progress</b><small>Started ${tfmt(w.start)} · <span id="wkEl">${dur(Date.now()-w.start)}</span> so far · ends on its own after 10 min with no logged set</small></div><button type="button" class="g wkend" id="endWorkout">End workout</button></div>`}
+setInterval(()=>{const L=WK(),w0=L[L.length-1],wasOpen=w0&&!w0.end;const w=wkOpen();
+  if(wasOpen&&!w){if(!keepEditing())renderW();toast('Workout ended automatically after 10 minutes without a logged set')}
+  const e=$('wkEl');if(e&&w)e.textContent=dur(Date.now()-w.start)},15000);
 function summary(){const d=today();
   const lifts=Object.entries(D.lifts).map(([id,l])=>({id,l,s:(l.sessions||[]).find(x=>x.date===d&&x.sets&&x.sets.length)})).filter(x=>x.s&&!x.l.removed)
     .sort((a,b)=>(a.s.ts||0)-(b.s.ts||0));
@@ -415,7 +419,7 @@ function summary(){const d=today();
     ${card.map(e=>`<li><div class="open"><span><b>${esc(e.act)}${e.ts&&e.ts===firstTs?` <span class="ts1">${tfmt(e.ts)}</span>`:''}</b><small>${esc(cDetail(e)||'Cardio')}</small>${feelTag(e.feel)}</span><span class="ss">${esc(e.mins)} min</span></div></li>`).join('')}</ul>
     <button class="g" id="copySum" style="margin-top:10px">Copy summary</button>`:'<p class="nosets">Nothing logged yet today. Sets and cardio you log will show up here.</p>';
   const tw=WK().filter(w=>w.date===d),open=wkOpen();
-  const when=tw.length?`<p class="wkline">${tw.map(w=>w===open?`Started ${tfmt(w.start)} · in progress`:`${tfmt(w.start)}–${tfmt(wkEnd(w))} · ${dur(wkEnd(w)-w.start)}`).join('<br>')}</p>`:'';
+  const when=tw.length?`<p class="wkline">${tw.map(w=>w===open?`Started ${tfmt(w.start)} · in progress`:`${tfmt(w.start)}–${tfmt(wkEnd(w))} · ${dur(wkEnd(w)-w.start)}${w.auto?' '+autoTag:''}`).join('<br>')}</p>`:'';
   return `<section class="today"><h3>Today’s workout <small>${fd(d,{weekday:'long',month:'short',day:'numeric'})}</small></h3>${when}${body}${open?'<button class="g wkend" id="endWorkout" style="margin:10px 0 0 8px">End workout</button>':''}</section>`}
 function renderMain(){
   document.querySelectorAll('#wmode button').forEach(b=>b.classList.toggle('on',b.dataset.m===mode));
@@ -509,13 +513,13 @@ function plot(s,pts){
       return `<circle cx="${X(i)}" cy="${Y(q.w)}" r="${last?5:pts.length>20?2.5:3.5}" fill="${last?'var(--work)':'var(--bg)'}" stroke="var(--work)" stroke-width="2"/>${lab||peak?`<text x="${X(i)}" y="${Y(q.w)-9}" text-anchor="${anchor}" font-size="12" font-weight="700" fill="var(--ink)">${q.w}</text>`:''}${lab?`<text x="${X(i)}" y="${H-2}" text-anchor="${anchor}" font-size="11" fill="var(--mute)">${fd(q.d)}</text>`:''}`}).join('')}`};
   const ro=new ResizeObserver(draw);ro.observe(s);ros.push(ro);draw()}
 function wkTrends(){const L=WK().filter(w=>w.start&&wkEnd(w)>=w.start);if(!L.length)return '';
-  const byDay={};L.forEach(w=>{byDay[w.date]=(byDay[w.date]||0)+(wkEnd(w)-w.start)});
+  const byDay={},autoDay={};L.forEach(w=>{byDay[w.date]=(byDay[w.date]||0)+(wkEnd(w)-w.start);if(w.auto)autoDay[w.date]=1});
   const days=Object.keys(byDay).sort(),mon=(()=>{const d=pd(today());d.setDate(d.getDate()-((d.getDay()+6)%7));return iso(d)})(),d30=(()=>{const d=pd(today());d.setDate(d.getDate()-29);return iso(d)})();
   const wkMs=days.filter(d=>d>=mon).reduce((t,d)=>t+byDay[d],0),m30=days.filter(d=>d>=d30),ms30=m30.reduce((t,d)=>t+byDay[d],0);
   const last=days.slice(-12),mx=Math.max(...last.map(d=>byDay[d]));
   return `<h3>Workout time</h3><div class="wk" style="margin-top:4px"><div><b>${wkMs?dur(wkMs):'0 min'}</b>this week</div><div><b>${ms30?dur(ms30):'0 min'}</b>last 30 days</div><div><b>${m30.length?dur(ms30/m30.length):'–'}</b>average workout</div></div>
-  <div class="wbars" role="img" aria-label="Workout time for your last ${last.length} workout days">${last.map(d=>`<div class="wbr"><span class="wd">${fd(d)}</span><span class="wt"><i style="width:${Math.max(4,byDay[d]/mx*100)}%"></i></span><span class="wv">${dur(byDay[d])}</span></div>`).join('')}</div>
-  <p class="note" style="margin-top:4px">From your first logged set or cardio to End workout. Workouts you don’t end count to your last logged set.</p>`}
+  <div class="wbars" role="img" aria-label="Workout time for your last ${last.length} workout days">${last.map(d=>`<div class="wbr"><span class="wd">${fd(d)}</span><span class="wt"><i style="width:${Math.max(4,byDay[d]/mx*100)}%"></i></span><span class="wv">${dur(byDay[d])}${autoDay[d]?' <span class="autot" title="Ended automatically">auto</span>':''}</span></div>`).join('')}</div>
+  <p class="note" style="margin-top:4px">From your first logged set or cardio to End workout. A workout ends on its own 10 minutes after your last logged set and is marked auto; it counts to that last set.</p>`}
 function renderTrends(B){
   const ids=new Set(Object.keys(D.lifts));GROUPS.forEach(g=>g.ex.forEach(e=>ids.add(e.id)));
   const withData=[...ids].filter(id=>!(D.lifts[id]&&D.lifts[id].removed)&&sessions(id).length)
@@ -540,7 +544,7 @@ const csvCell=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""
 function buildCsv(){const rows=[['Type','Date','Muscle group','Exercise','Set','Weight (lb)','Weight is','Reps','Seconds','Minutes','Distance (mi)','Treadmill pace (mph)','Incline (%)','Felt','Note']];
   const L=[];Object.entries(D.lifts).forEach(([id,l])=>{const g=groupOf(id),sec=isSec(id);(l.sessions||[]).forEach(s=>(s.sets||[]).forEach((x,i)=>L.push([s.date,i,['Lift',s.date,g?g.name:'',l.name||exName(id),i+1,x.w||'',x.w?(x.e?'each':'total'):'',sec?'':x.r,sec?x.r:'','','','','',FL[s.feel]||'',i===0?(s.note||''):'']])))});
   L.sort((a,b)=>a[0].localeCompare(b[0])||a[2][3].localeCompare(b[2][3])||a[1]-b[1]).forEach(r=>rows.push(r[2]));
-  WK().filter(w=>w.start).forEach(w=>{const hm=ts=>{const x=new Date(ts);return String(x.getHours()).padStart(2,'0')+':'+String(x.getMinutes()).padStart(2,'0')};rows.push(['Workout',w.date,'','','','','','','',Math.max(1,Math.round((wkEnd(w)-w.start)/60000)),'','','','',hm(w.start)+'-'+hm(wkEnd(w))])});
+  WK().filter(w=>w.start).forEach(w=>{const hm=ts=>{const x=new Date(ts);return String(x.getHours()).padStart(2,'0')+':'+String(x.getMinutes()).padStart(2,'0')};rows.push(['Workout',w.date,'','','','','','','',Math.max(1,Math.round((wkEnd(w)-w.start)/60000)),'','','','',hm(w.start)+'-'+hm(wkEnd(w))+(w.auto?' auto':'')])});
   (D.cardio.entries||[]).slice().sort((a,b)=>a.date.localeCompare(b.date)).forEach(e=>rows.push(['Cardio',e.date,'',e.act,'','','','','',e.mins,e.dist,e.tm?e.mph:'',e.tm?e.incline:'',FL[e.feel]||'',e.note]));
   return rows.map(r=>r.map(csvCell).join(',')).join('\r\n')}
 function markBackup(){D.prefs.lastBackup=today();put('config/prefs',D.prefs);setStatus()}
@@ -570,9 +574,9 @@ function importCsv(text){const rows=parseCsv(text);if(!rows.length)throw new Err
       const sec=g(r,'s'),reps=sec!==''?num(sec):num(g(r,'r')),w=num(g(r,'w'));if(!(reps>0))return;
       const k=id+'|'+date,S0=sess[k]||(sess[k]={id,date,sets:[],sec:false,feel:''});const set={w,r:reps,n:num(g(r,'set'))};if(w>0&&g(r,'wis').toLowerCase()==='each')set.e=true;
       S0.sets.push(set);if(sec!=='')S0.sec=true;const f=FEELR[g(r,'felt').toLowerCase()];if(f)S0.feel=f;const nn=g(r,'note');if(nn&&!S0.note)S0.note=nn.slice(0,100);nl++}
-    else if(type==='workout'){const m=/^(\d\d):(\d\d)-(\d\d):(\d\d)$/.exec(g(r,'note'));if(!m)return;const [y,mo,dd]=date.split('-').map(Number);
+    else if(type==='workout'){const m=/^(\d\d):(\d\d)-(\d\d):(\d\d)( auto)?$/.exec(g(r,'note'));if(!m)return;const [y,mo,dd]=date.split('-').map(Number);
       const st=new Date(y,mo-1,dd,+m[1],+m[2]).getTime();let en=new Date(y,mo-1,dd,+m[3],+m[4]).getTime();if(en<st)en+=864e5;if(en===st)en+=60000;
-      if(!WK().some(w=>w.date===date&&Math.abs(w.start-st)<60000))WK().push({id:uid(),date,start:st,last:en,end:en})}
+      if(!WK().some(w=>w.date===date&&Math.abs(w.start-st)<60000))WK().push(Object.assign({id:uid(),date,start:st,last:en,end:en},m[5]?{auto:true}:{}))}
     else if(type==='cardio'){const act=g(r,'ex'),mins=Math.round(num(g(r,'m')));if(!act||!(mins>0))return;
       const e={id:uid(),date,act,mins,dist:g(r,'d')?num(g(r,'d')):'',note:g(r,'note'),ts:Date.now()};const p=g(r,'p');
       if(p){e.tm=true;e.mph=num(p);e.incline=num(g(r,'inc'))}const f=FEELR[g(r,'felt').toLowerCase()];if(f)e.feel=f;cardio.push(e)}});
