@@ -655,18 +655,20 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 swLoop();
 /* rest timer between sets */
 let RT=null;try{RT=JSON.parse(localStorage.getItem('mwrest')||'null')}catch(e){}
-let rtTick=null;
+let rtTick=null;const RT_MAX=300000;
+const rtExpired=()=>RT&&Date.now()-RT.start>=RT_MAX;
+function rtEnd(){RT=null;rtSave();clearInterval(rtTick);if(view!=='groups'||mode!=='weights')renderW();toast('Rest timer stopped after 5 minutes')}
 const restOn=()=>!!(D.prefs&&D.prefs.restOn);
 const rtSave=()=>{try{RT?localStorage.setItem('mwrest',JSON.stringify(RT)):localStorage.removeItem('mwrest')}catch(e){}};
 const rtFmt=ms=>{const s=Math.max(0,Math.floor(ms/1000)),m=Math.floor(s/60);return m+':'+String(s%60).padStart(2,'0')};
 function restToggle(){const on=restOn();
   return `<div class="rtog${on?' on':''}"><div><b>Rest timer ${on?'is on':'is off'}</b><small>${on?'Starts after every set you log and shows at the top of each exercise.':'Times your rest between sets automatically.'}</small></div>
   <button type="button" class="${on?'g':'g pri'}" id="restToggle" aria-pressed="${on}">${on?'Turn off':'Turn on'}</button></div>`}
-function restBar(){if(!restOn())return '';
+function restBar(){if(!restOn())return '';if(rtExpired()){RT=null;rtSave()}
   if(!RT)return `<div class="rbar idle"><span>Rest timer</span><b>–:––</b><small>starts after your next set</small></div>`;
   const ms=Date.now()-RT.start;
   return `<div class="rbar${ms>=120000?' long':ms>=60000?' mid':''}" id="rbar"><span>Rest${RT.ex?' · after '+esc(exName(RT.ex))+(RT.n?' set '+RT.n:''):''}</span><b id="rtDisp">${rtFmt(ms)}</b><button type="button" class="rx" id="restStop" aria-label="Stop rest timer">Stop</button></div>`}
-function rtLoop(){clearInterval(rtTick);if(!RT||!restOn())return;rtTick=setInterval(()=>{const d=$('rtDisp');if(!d)return;const ms=Date.now()-RT.start;d.textContent=rtFmt(ms);
+function rtLoop(){clearInterval(rtTick);if(!RT||!restOn())return;if(rtExpired()){RT=null;rtSave();return}rtTick=setInterval(()=>{if(rtExpired()){rtEnd();return}const d=$('rtDisp');if(!d)return;const ms=Date.now()-RT.start;d.textContent=rtFmt(ms);
   const b=$('rbar');if(b){b.classList.toggle('mid',ms>=60000&&ms<120000);b.classList.toggle('long',ms>=120000)}},500)}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')rtLoop()});
 rtLoop();
