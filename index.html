@@ -223,6 +223,11 @@ header{padding-top:calc(20px + env(safe-area-inset-top))!important;padding-left:
 .rbar.mid{background:var(--meal)}.rbar.long{background:#c0392b}
 .rbar.idle{background:var(--card);color:var(--mute);box-shadow:none;border-bottom:1px solid var(--line)}.rbar.idle b{font-size:20px}.rbar.idle small{font-size:12px}
 .rx{flex:none;min-height:40px;padding:0 14px;border-radius:10px;border:1px solid rgba(255,255,255,.6);background:rgba(255,255,255,.15);color:#fff;font:700 15px Archivo,sans-serif;cursor:pointer}
+.snote{margin-top:12px}.snote label{display:flex;justify-content:space-between;margin:0 0 4px;font-size:13px;color:var(--mute)}.snote label span{font-weight:400;font-variant-numeric:tabular-nums}
+.snote input{background:var(--bg)}
+.hist .hn{margin-top:4px;font-size:13px;color:var(--mute);font-style:italic}
+.tsum .tn{display:block;font-style:italic;margin-top:2px}
+.tnotes{margin:2px 0 8px;font-size:13px;color:var(--ink)}.tnotes li{padding:4px 0;border-top:1px solid var(--line)}.tnotes span{color:var(--mute);margin-right:6px;font-variant-numeric:tabular-nums}
 .lnk{background:none;border:0;padding:0;min-height:32px;color:var(--work);font:600 inherit;font-size:inherit;text-decoration:underline;cursor:pointer}
 .sy{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:var(--ok)}.sy-saving,.sy-syncing{background:var(--meal)}.sy-offline{background:var(--mute)}.sy-denied,.sy-error{background:#c0392b}
 input[type=email],input[type=password]{width:100%;font:16px Archivo,sans-serif;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:44px}
@@ -384,7 +389,7 @@ function summary(){const d=today();
   const card=(D.cardio.entries||[]).filter(e=>e.date===d).sort((a,b)=>(a.ts||0)-(b.ts||0));
   const sets=lifts.reduce((t,x)=>t+x.s.sets.length,0),v=lifts.reduce((t,x)=>t+vol(x.s),0),cm=card.reduce((t,e)=>t+num(e.mins),0);
   const body=lifts.length||card.length?`<div class="wk" style="margin-top:6px"><div><b>${lifts.length}</b>exercises</div><div><b>${sets}</b>sets</div>${v?`<div><b>${v.toLocaleString()}</b>lb lifted</div>`:''}${cm?`<div><b>${cm}</b>cardio min</div>`:''}</div>
-    <ul class="tsum">${lifts.map(x=>{const g=groupOf(x.id);return `<li><button class="open" data-ex="${esc(x.id)}" data-gid="${g?g.id:''}"><span><b>${esc(exName(x.id))}</b><small>${esc(g?g.name:'')}</small>${feelTag(x.s.feel)}</span><span class="ss">${x.s.sets.map(z=>esc(setTxt(z,unit(x.id)))).join(', ')}</span></button></li>`}).join('')}
+    <ul class="tsum">${lifts.map(x=>{const g=groupOf(x.id);return `<li><button class="open" data-ex="${esc(x.id)}" data-gid="${g?g.id:''}"><span><b>${esc(exName(x.id))}</b><small>${esc(g?g.name:'')}</small>${feelTag(x.s.feel)}${x.s.note?`<small class="tn">${esc(x.s.note)}</small>`:''}</span><span class="ss">${x.s.sets.map(z=>esc(setTxt(z,unit(x.id)))).join(', ')}</span></button></li>`}).join('')}
     ${card.map(e=>`<li><div class="open"><span><b>${esc(e.act)}</b><small>${esc(cDetail(e)||'Cardio')}</small>${feelTag(e.feel)}</span><span class="ss">${esc(e.mins)} min</span></div></li>`).join('')}</ul>
     <button class="g" id="copySum" style="margin-top:10px">Copy summary</button>`:'<p class="nosets">Nothing logged yet today. Sets and cardio you log will show up here.</p>';
   return `<section class="today"><h3>Today\u2019s workout <small>${fd(d,{weekday:'long',month:'short',day:'numeric'})}</small></h3>${body}</section>`}
@@ -433,14 +438,15 @@ function renderMain(){
     <button class="big" id="addSet">Add set ${cur?cur.sets.length+1:1}</button>
     ${cur?`<div class="dtot"><span>${logDate===today()?'Total today':'Total '+fd(logDate)}</span><b>${bw?cur.sets.reduce((t,x)=>t+x.r,0).toLocaleString()+' '+u:vol(cur).toLocaleString()+' lb'}</b><small>${cur.sets.length} set${cur.sets.length>1?'s':''}${!bw&&cur.sets.some(x=>x.e)?' · each-side sets counted ×2':''}</small></div>`:''}
     <ol class="sets" style="margin-top:14px">${cur?cur.sets.map((s,i)=>`<li class="${i===lastAdded?'new':''}"><span class="n">${i+1}</span><span class="v">${s.w>0?s.w+' <small>lb'+(s.e?' each':'')+'</small> × ':''}${s.r} <small>${unit(exId)}</small></span><button class="rm" data-rms="${i}" aria-label="Delete set ${i+1}">✕</button></li>`).join(''):''}</ol>
-    ${cur?`<div class="feel"><small>How did it feel?</small>${feelPick(cur.feel,'data-feel')}</div>`:''}
+    ${cur?`<div class="feel"><small>How did it feel?</small>${feelPick(cur.feel,'data-feel')}</div>
+    <div class="snote"><label for="snote">Note <span id="sncount">${(cur.note||'').length}/100</span></label><input type="text" id="snote" maxlength="100" value="${esc(cur.note||'')}" placeholder="e.g. felt strong, grip slipping, try 50 next time" autocomplete="off" enterkeyhint="done"></div>`:''}
     ${cur?'':'<p class="nosets">No sets yet for '+(logDate===today()?'today':fd(logDate,{weekday:'short',month:'short',day:'numeric'}))+'.</p>'}
     <button type="button" class="swap" id="secToggle">${sec?'Count reps instead of seconds':'Timed exercise? Count seconds instead of reps'}</button>
     <button type="button" class="swap" id="bwToggle">${bw?'This exercise uses weight? Show weight':'No weight for this exercise? Hide weight'}</button>
   </div>
   <h3>Last ${prev.length||''} time${prev.length===1?'':'s'}</h3>
   ${(bw?prev.length>1:all.reduce((t,s)=>t+s.sets.length,0)>1)?`<div class="fig"><svg id="trend" role="img" aria-label="${bw?'Best set by session':'Weight by reps for each set'}"></svg></div>${legend(exId,cur?logDate:null)}`:''}
-  ${prev.length?`<table class="hist"><thead><tr><th>Date</th><th>${bw?(sec?'Holds (sec)':'Sets (reps)'):'Sets (lb × reps)'}</th><th style="text-align:right">${bw?'Best':'Top'} set</th></tr></thead><tbody>${prev.map(s=>`<tr class="click${s.feel?' fl-'+s.feel:''}" data-date="${s.date}"><td class="d">${fd(s.date)}<small>${esc(ago(s.date))}</small>${feelTag(s.feel)}</td><td class="s">${s.sets.map(x=>esc(setTxt(x,u))).join(', ')}</td><td class="r">${esc(setTxt(top(s),u))}<small>${s.sets.length} sets</small>${vol(s)?`<b class="hv">${vol(s).toLocaleString()} lb</b>`:''}</td></tr>`).join('')}</tbody></table><p class="note">Tap a past session to view or fix it.</p>`:'<p class="nosets">Nothing logged before. Your history will build here.</p>'}`;
+  ${prev.length?`<table class="hist"><thead><tr><th>Date</th><th>${bw?(sec?'Holds (sec)':'Sets (reps)'):'Sets (lb × reps)'}</th><th style="text-align:right">${bw?'Best':'Top'} set</th></tr></thead><tbody>${prev.map(s=>`<tr class="click${s.feel?' fl-'+s.feel:''}" data-date="${s.date}"><td class="d">${fd(s.date)}<small>${esc(ago(s.date))}</small>${feelTag(s.feel)}</td><td class="s">${s.sets.map(x=>esc(setTxt(x,u))).join(', ')}${s.note?`<div class="hn">${esc(s.note)}</div>`:''}</td><td class="r">${esc(setTxt(top(s),u))}<small>${s.sets.length} sets</small>${vol(s)?`<b class="hv">${vol(s).toLocaleString()} lb</b>`:''}</td></tr>`).join('')}</tbody></table><p class="note">Tap a past session to view or fix it.</p>`:'<p class="nosets">Nothing logged before. Your history will build here.</p>'}`;
   const ts=$('trend');if(ts)chartFor(ts,exId,cur?logDate:null);
 }
 let ros=[];
@@ -487,7 +493,7 @@ function renderTrends(B){
     const unitTxt=bw?(u==='sec'?'sec':'reps'):'lb';
     return `<article class="tc${big?' big':''}"><button class="tch" data-ex="${esc(x.id)}" data-gid="${g?g.id:''}"><span><b>${esc(exName(x.id))}</b><small>${esc(g?g.name:'')} · ${x.n} session${x.n>1?'s':''} · last ${fd(x.last)}</small></span>
       <span class="tcd">${esc(setTxt(top(ss[0]),u))}<small class="${dlt>0?'up':dlt<0?'down':''}">${sr.length>1?(dlt>0?'+':'')+dlt+' '+unitTxt+' since '+fd(f.d):'first session'}</small></span></button>
-      <div class="fig${big?'':' sm'}"><svg data-plot="${esc(x.id)}" role="img" aria-label="${esc(exName(x.id))}: ${bw?'best set by session':'weight by reps for each set'}"></svg></div>${legend(x.id)}</article>`};
+      <div class="fig${big?'':' sm'}"><svg data-plot="${esc(x.id)}" role="img" aria-label="${esc(exName(x.id))}: ${bw?'best set by session':'weight by reps for each set'}"></svg></div>${legend(x.id)}${(()=>{const ns=ss.filter(s=>s.note).slice(0,big?5:2);return ns.length?`<ul class="tnotes">${ns.map(s=>`<li><span>${fd(s.date)}</span>${esc(setTxt(top(s),u))} · ${esc(s.note)}</li>`).join('')}</ul>`:''})()}</article>`};
   B.innerHTML=withData.length?`<div class="hrow" style="margin-top:14px"><h2>Trends</h2><span class="backup"><button class="g" id="importCsv">Import CSV</button><button class="g pri" id="exportCsv">Export CSV</button></span></div>
     <p class="note" style="margin-top:4px">Every set is a dot: reps across (most reps on the left), weight up the side. Your latest session is orange; earlier sessions from your last 30 are blue. Bodyweight exercises show best reps per session over time instead.</p>
     <label for="pickEx">Look up any exercise</label>
@@ -500,7 +506,7 @@ function renderTrends(B){
 }
 const csvCell=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
 function buildCsv(){const rows=[['Type','Date','Muscle group','Exercise','Set','Weight (lb)','Weight is','Reps','Seconds','Minutes','Distance (mi)','Treadmill pace (mph)','Incline (%)','Felt','Note']];
-  const L=[];Object.entries(D.lifts).forEach(([id,l])=>{const g=groupOf(id),sec=isSec(id);(l.sessions||[]).forEach(s=>(s.sets||[]).forEach((x,i)=>L.push([s.date,i,['Lift',s.date,g?g.name:'',l.name||exName(id),i+1,x.w||'',x.w?(x.e?'each':'total'):'',sec?'':x.r,sec?x.r:'','','','','',FL[s.feel]||'','']])))});
+  const L=[];Object.entries(D.lifts).forEach(([id,l])=>{const g=groupOf(id),sec=isSec(id);(l.sessions||[]).forEach(s=>(s.sets||[]).forEach((x,i)=>L.push([s.date,i,['Lift',s.date,g?g.name:'',l.name||exName(id),i+1,x.w||'',x.w?(x.e?'each':'total'):'',sec?'':x.r,sec?x.r:'','','','','',FL[s.feel]||'',i===0?(s.note||''):'']])))});
   L.sort((a,b)=>a[0].localeCompare(b[0])||a[2][3].localeCompare(b[2][3])||a[1]-b[1]).forEach(r=>rows.push(r[2]));
   (D.cardio.entries||[]).slice().sort((a,b)=>a.date.localeCompare(b.date)).forEach(e=>rows.push(['Cardio',e.date,'',e.act,'','','','','',e.mins,e.dist,e.tm?e.mph:'',e.tm?e.incline:'',FL[e.feel]||'',e.note]));
   return rows.map(r=>r.map(csvCell).join(',')).join('\r\n')}
@@ -530,13 +536,13 @@ function importCsv(text){const rows=parseCsv(text);if(!rows.length)throw new Err
       if(!id){const gn=g(r,'grp').toLowerCase(),G=GROUPS.find(x=>x.name.toLowerCase()===gn)||(/^(legs \(quads\)|hamstrings & glutes|calves)$/.test(gn)?GROUPS.find(x=>x.id==='legs'):null)||GROUPS.find(x=>x.id==='core');id='c-'+uid();D.lifts[id]={name,group:G.id,custom:true,sessions:[]};byName[name.toLowerCase()]=id}
       const sec=g(r,'s'),reps=sec!==''?num(sec):num(g(r,'r')),w=num(g(r,'w'));if(!(reps>0))return;
       const k=id+'|'+date,S0=sess[k]||(sess[k]={id,date,sets:[],sec:false,feel:''});const set={w,r:reps,n:num(g(r,'set'))};if(w>0&&g(r,'wis').toLowerCase()==='each')set.e=true;
-      S0.sets.push(set);if(sec!=='')S0.sec=true;const f=FEELR[g(r,'felt').toLowerCase()];if(f)S0.feel=f;nl++}
+      S0.sets.push(set);if(sec!=='')S0.sec=true;const f=FEELR[g(r,'felt').toLowerCase()];if(f)S0.feel=f;const nn=g(r,'note');if(nn&&!S0.note)S0.note=nn.slice(0,100);nl++}
     else if(type==='cardio'){const act=g(r,'ex'),mins=Math.round(num(g(r,'m')));if(!act||!(mins>0))return;
       const e={id:uid(),date,act,mins,dist:g(r,'d')?num(g(r,'d')):'',note:g(r,'note'),ts:Date.now()};const p=g(r,'p');
       if(p){e.tm=true;e.mph=num(p);e.incline=num(g(r,'inc'))}const f=FEELR[g(r,'felt').toLowerCase()];if(f)e.feel=f;cardio.push(e)}});
   Object.values(sess).forEach(S0=>{const L=D.lifts[S0.id]||(D.lifts[S0.id]={name:exName(S0.id),group:(groupOf(S0.id)||GROUPS[0]).id,sessions:[]});L.sessions=L.sessions||[];
     const sets=S0.sets.sort((a,b)=>a.n-b.n).map(x=>{const o={w:x.w,r:x.r};if(x.e)o.e=true;return o});
-    const ex=L.sessions.find(x=>x.date===S0.date),ns={date:S0.date,sets,ts:ex&&ex.ts||0};if(S0.feel)ns.feel=S0.feel;
+    const ex=L.sessions.find(x=>x.date===S0.date),ns={date:S0.date,sets,ts:ex&&ex.ts||0};if(S0.feel)ns.feel=S0.feel;if(S0.note)ns.note=S0.note;
     if(ex)Object.assign(ex,ns);else L.sessions.push(ns);
     if(S0.sec&&!isSec(S0.id))D.prefs.sec=Object.assign({},D.prefs.sec,{[S0.id]:true});
     if(!isBW(S0.id)&&L.sessions.every(s=>(s.sets||[]).every(x=>!x.w)))D.prefs.bw=Object.assign({},D.prefs.bw,{[S0.id]:true})});
@@ -625,8 +631,11 @@ $('wbody').addEventListener('click',e=>{
   if(b=t.closest('[data-rmc]')){const id=b.dataset.rmc,i=D.cardio.entries.findIndex(x=>x.id===id),old=D.cardio.entries[i];
     D.cardio.entries.splice(i,1);put('cardio/log',D.cardio);renderW();toast('Entry deleted',()=>{D.cardio.entries.push(old);put('cardio/log',D.cardio);renderW()});return}
 });
-$('wbody').addEventListener('change',e=>{if(e.target.id==='qwStart'&&e.target.value!==''){setQw({start:e.target.value});return}if(e.target.id==='pickEx'){trendPick=e.target.value;renderW()}});
+$('wbody').addEventListener('change',e=>{if(e.target.id==='snote'){clearTimeout(noteT);const v=e.target.value.slice(0,100).trim(),L=D.lifts[exId],s=L&&(L.sessions||[]).find(x=>x.date===logDate);if(s){if(v)s.note=v;else delete s.note;saveLift(exId)}return}if(e.target.id==='qwStart'&&e.target.value!==''){setQw({start:e.target.value});return}if(e.target.id==='pickEx'){trendPick=e.target.value;renderW()}});
+let noteT=null;
 $('wbody').addEventListener('input',e=>{const t=e.target;
+  if(t.id==='snote'){const v=t.value.slice(0,100);if($('sncount'))$('sncount').textContent=v.length+'/100';const id=exId,d=logDate;clearTimeout(noteT);
+    noteT=setTimeout(()=>{const L=D.lifts[id],s=L&&(L.sessions||[]).find(x=>x.date===d);if(!s)return;const n=v.trim();if(n)s.note=n;else delete s.note;saveLift(id)},600);return}
   if(t.id==='lw'){inW=t.value;markQ()}if(t.id==='lr'){inR=t.value;markQ()}
   if(t.id==='ldate'&&t.value){logDate=t.value>today()?today():t.value;renderW()}
   if(['cother','cmin','cdist','cnote','cdate','cmph','cinc'].includes(t.id)){readC();if($('ccalc'))$('ccalc').textContent=tmCalc()}});
