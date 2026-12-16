@@ -473,7 +473,7 @@ function renderMain(){
     <button type="button" class="swap" id="bwToggle">${bw?'This exercise uses weight? Show weight':'No weight for this exercise? Hide weight'}</button>
   </div>
   <h3>Last ${prev.length||''} time${prev.length===1?'':'s'}</h3>
-  ${(bw?prev.length>1:all.reduce((t,s)=>t+s.sets.length,0)>1)?`<div class="fig"><svg id="trend" role="img" aria-label="${bw?'Best set by session':'Weight by reps for each set'}"></svg></div>${legend(exId,cur?logDate:null)}`:''}
+  ${(bw?prev.length>1:all.reduce((t,s)=>t+s.sets.length,0)>1)?`<div class="fig"><svg id="trend" role="img" aria-label="${bw?'Best set by session':'Reps by weight for each set'}"></svg></div>${legend(exId,cur?logDate:null)}`:''}
   ${prev.length?`<table class="hist"><thead><tr><th>Date</th><th>${bw?(sec?'Holds (sec)':'Sets (reps)'):'Sets (lb × reps)'}</th><th style="text-align:right">${bw?'Best':'Top'} set</th></tr></thead><tbody>${prev.map(s=>`<tr class="click${s.feel?' fl-'+s.feel:''}" data-date="${s.date}"><td class="d">${fd(s.date)}<small>${esc(ago(s.date))}</small>${feelTag(s.feel)}</td><td class="s">${s.sets.map(x=>esc(setTxt(x,u))).join(', ')}${s.note?`<div class="hn">${esc(s.note)}</div>`:''}</td><td class="r">${esc(setTxt(top(s),u))}<small>${s.sets.length} sets</small>${vol(s)?`<b class="hv">${vol(s).toLocaleString()} lb</b>`:''}</td></tr>`).join('')}</tbody></table><p class="note">Tap a past session to view or fix it.</p>`:'<p class="nosets">Nothing logged before. Your history will build here.</p>'}`;
   const ts=$('trend');if(ts)chartFor(ts,exId,cur?logDate:null);
 }
@@ -485,20 +485,20 @@ function legend(id,hl){if(isBW(id))return '<p class="lgd">Best set per session, 
 function nice(lo,hi,n){const span=hi-lo||1,raw=span/n,mag=Math.pow(10,Math.floor(Math.log10(raw))),st=[1,2,2.5,5,10].map(m=>m*mag).find(x=>x>=raw)||raw;const t=[];for(let v=Math.ceil(lo/st)*st;v<=hi+1e-9;v+=st)t.push(+v.toFixed(2));return t}
 function scatter(s,id,hl){const ss=sessions(id).slice(0,30);if(!ss.length)return;const latest=hl||ss[0].date;
   const pts=[];ss.forEach(x=>x.sets.forEach(z=>pts.push({r:z.r,w:z.w,on:x.date===latest,d:x.date})));
-  const draw=()=>{const W=s.clientWidth,H=s.clientHeight;if(!W)return;const p={l:44,r:12,t:12,b:40};
-    const rs=pts.map(q=>q.r),ws=pts.map(q=>q.w);let rmax=Math.max(...rs),rmin=Math.min(...rs);if(rmax===rmin){rmax+=1;rmin=Math.max(0,rmin-1)}
-    let wlo=Math.min(...ws),whi=Math.max(...ws);const wp=Math.max(5,(whi-wlo)*.12);wlo=Math.max(0,wlo-wp);whi=whi+wp;
-    const xa=rmax+.5,xb=rmin-.5,X=r=>p.l+(xa-r)/(xa-xb)*(W-p.l-p.r),Y=w=>p.t+(1-(w-wlo)/(whi-wlo))*(H-p.t-p.b);
-    const xstep=Math.max(1,Math.ceil((rmax-rmin+1)/Math.max(2,Math.floor((W-p.l-p.r)/34))));const xt=[];for(let r=rmax;r>=rmin;r-=xstep)xt.push(r);
-    const yt=nice(wlo,whi,H<160?3:4);
+  const draw=()=>{const W=s.clientWidth,H=s.clientHeight;if(!W)return;const p={l:34,r:14,t:16,b:38};
+    const rs=pts.map(q=>q.r),ws=pts.map(q=>q.w);
+    let rlo=Math.min(...rs),rhi=Math.max(...rs);if(rhi===rlo){rhi+=1;rlo=Math.max(0,rlo-1)}const rp=Math.max(1,(rhi-rlo)*.12);rlo=Math.max(0,rlo-rp);rhi=rhi+rp;
+    let wlo=Math.min(...ws),whi=Math.max(...ws);const wp=Math.max(5,(whi-wlo)*.1);wlo=Math.max(0,wlo-wp);whi=whi+wp;
+    const X=w=>p.l+(w-wlo)/(whi-wlo)*(W-p.l-p.r),Y=r=>p.t+(1-(r-rlo)/(rhi-rlo))*(H-p.t-p.b);
+    const xt=nice(wlo,whi,Math.max(2,Math.min(6,Math.floor((W-p.l-p.r)/60)))),yt=nice(rlo,rhi,H<160?3:4).filter(v=>Number.isInteger(v));
     const jit={};const off=q=>{const k=q.r+'|'+q.w+'|'+q.on;const n=jit[k]=(jit[k]||0)+1;return n>1?((n%2?1:-1)*Math.ceil((n-1)/2)*5):0};
     s.innerHTML=`${yt.map(v=>`<line x1="${p.l}" x2="${W-p.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${p.l-6}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="var(--mute)">${v}</text>`).join('')}
-    ${xt.map(r=>`<text x="${X(r)}" y="${H-p.b+16}" text-anchor="middle" font-size="11" fill="var(--mute)">${r}</text>`).join('')}
-    <text x="${p.l}" y="${H-4}" font-size="11" font-weight="600" fill="var(--mute)">← more reps</text><text x="${W-p.r}" y="${H-4}" text-anchor="end" font-size="11" font-weight="600" fill="var(--mute)">fewer reps →</text>
-    <text x="${(p.l+W-p.r)/2}" y="${H-4}" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">Reps</text>
-    <text x="4" y="${p.t-2}" font-size="11" font-weight="700" fill="var(--ink)">lb</text>
-    ${pts.filter(q=>!q.on).map(q=>`<circle cx="${(X(q.r)+off(q)).toFixed(1)}" cy="${Y(q.w).toFixed(1)}" r="4.5" fill="var(--work)" fill-opacity=".22" stroke="var(--work)" stroke-opacity=".5"/>`).join('')}
-    ${pts.filter(q=>q.on).map(q=>`<circle cx="${(X(q.r)+off(q)).toFixed(1)}" cy="${Y(q.w).toFixed(1)}" r="7" fill="var(--meal)" stroke="var(--bg)" stroke-width="2"/>`).join('')}`};
+    <line x1="${p.l}" x2="${W-p.r}" y1="${H-p.b}" y2="${H-p.b}" stroke="var(--line)"/>
+    ${xt.map(v=>`<text x="${X(v)}" y="${H-p.b+15}" text-anchor="middle" font-size="11" fill="var(--mute)">${v}</text>`).join('')}
+    <text x="${(p.l+W-p.r)/2}" y="${H-4}" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">Weight (lb) →</text>
+    <text x="4" y="${p.t-4}" font-size="11" font-weight="700" fill="var(--ink)">Reps</text>
+    ${pts.filter(q=>!q.on).map(q=>`<circle cx="${(X(q.w)+off(q)).toFixed(1)}" cy="${Y(q.r).toFixed(1)}" r="4.5" fill="var(--work)" fill-opacity=".22" stroke="var(--work)" stroke-opacity=".5"/>`).join('')}
+    ${pts.filter(q=>q.on).map(q=>`<circle cx="${(X(q.w)+off(q)).toFixed(1)}" cy="${Y(q.r).toFixed(1)}" r="7" fill="var(--meal)" stroke="var(--bg)" stroke-width="2"/>`).join('')}`};
   const ro=new ResizeObserver(draw);ro.observe(s);ros.push(ro);draw()}
 function plot(s,pts){
   const draw=()=>{const W=s.clientWidth,H=s.clientHeight;if(!W||!pts.length)return;const p={l:8,r:8,t:22,b:22};
@@ -529,9 +529,9 @@ function renderTrends(B){
     const unitTxt=bw?(u==='sec'?'sec':'reps'):'lb';
     return `<article class="tc${big?' big':''}"><button class="tch" data-ex="${esc(x.id)}" data-gid="${g?g.id:''}"><span><b>${esc(exName(x.id))}</b><small>${esc(g?g.name:'')} · ${x.n} session${x.n>1?'s':''} · last ${fd(x.last)}</small></span>
       <span class="tcd">${esc(setTxt(top(ss[0]),u))}<small class="${dlt>0?'up':dlt<0?'down':''}">${sr.length>1?(dlt>0?'+':'')+dlt+' '+unitTxt+' since '+fd(f.d):'first session'}</small></span></button>
-      <div class="fig${big?'':' sm'}"><svg data-plot="${esc(x.id)}" role="img" aria-label="${esc(exName(x.id))}: ${bw?'best set by session':'weight by reps for each set'}"></svg></div>${legend(x.id)}${(()=>{const ns=ss.filter(s=>s.note).slice(0,big?5:2);return ns.length?`<ul class="tnotes">${ns.map(s=>`<li><span>${fd(s.date)}</span>${esc(setTxt(top(s),u))} · ${esc(s.note)}</li>`).join('')}</ul>`:''})()}</article>`};
+      <div class="fig${big?'':' sm'}"><svg data-plot="${esc(x.id)}" role="img" aria-label="${esc(exName(x.id))}: ${bw?'best set by session':'reps by weight for each set'}"></svg></div>${legend(x.id)}${(()=>{const ns=ss.filter(s=>s.note).slice(0,big?5:2);return ns.length?`<ul class="tnotes">${ns.map(s=>`<li><span>${fd(s.date)}</span>${esc(setTxt(top(s),u))} · ${esc(s.note)}</li>`).join('')}</ul>`:''})()}</article>`};
   B.innerHTML=withData.length?`<div class="hrow" style="margin-top:14px"><h2>Trends</h2><span class="backup"><button class="g" id="importCsv">Import CSV</button><button class="g pri" id="exportCsv">Export CSV</button></span></div>
-    ${wkTrends()}<h3>Lifts</h3><p class="note" style="margin-top:4px">Every set is a dot: reps across (most reps on the left), weight up the side. Your latest session is orange; earlier sessions from your last 30 are blue. Bodyweight exercises show best reps per session over time instead.</p>
+    ${wkTrends()}<h3>Lifts</h3><p class="note" style="margin-top:4px">Every set is a dot: weight across, reps up the side. Your latest session is orange; earlier sessions from your last 30 are blue. Bodyweight exercises show best reps per session over time instead.</p>
     <label for="pickEx">Look up any exercise</label>
     <select id="pickEx"><option value="">Choose an exercise…</option>${others.map(x=>`<option value="${esc(x.id)}"${x.id===trendPick?' selected':''}>${esc(exName(x.id))} (${x.n})</option>`).join('')}</select>
     ${trendPick&&withData.find(x=>x.id===trendPick)?card(withData.find(x=>x.id===trendPick),true):''}
