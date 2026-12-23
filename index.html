@@ -237,6 +237,7 @@ header{padding-top:calc(20px + env(safe-area-inset-top))!important;padding-left:
 .wbars{margin:8px 0 0}.wbr{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:8px;align-items:center;padding:4px 0;font-size:13px}
 .wd{color:var(--mute);font-variant-numeric:tabular-nums}.wt{height:12px;background:var(--line);border-radius:6px;overflow:hidden}.wt i{display:block;height:100%;background:var(--band);border-radius:6px}.wv{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
 .autot{display:inline-block;margin-left:4px;font-size:11px;font-weight:700;padding:2px 6px;border-radius:20px;background:color-mix(in srgb,var(--meal) 18%,var(--bg));color:var(--meal);vertical-align:1px}
+.qset{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:6px}.qset .g{padding:0 8px;font-size:14px;min-height:44px}.qset .g:disabled{opacity:.4}
 .lnk{background:none;border:0;padding:0;min-height:32px;color:var(--work);font:600 inherit;font-size:inherit;text-decoration:underline;cursor:pointer}
 .sy{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:var(--ok)}.sy-saving,.sy-syncing{background:var(--meal)}.sy-offline{background:var(--mute)}.sy-denied,.sy-error{background:#c0392b}
 input[type=email],input[type=password]{width:100%;font:16px Archivo,sans-serif;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:44px}
@@ -461,7 +462,8 @@ function renderMain(){
     </div>
     ${bw?'':`<div class="quick"><div class="qh"><small>Quick weight (lb) · from ${qwCfg(exId).start} by ${qwCfg(exId).step}</small><button type="button" class="qedit" id="qwEdit" aria-expanded="${qwOpen}">${qwOpen?'Done':'Change'}</button></div>
     ${qwOpen?`<div class="qcfg"><div><small>Start at (lb)</small><input type="number" id="qwStart" inputmode="decimal" min="0" step="2.5" value="${qwCfg(exId).start}"></div>
-      <div><small>Step (lb)</small><div class="qsteps">${[2.5,5,10,15].map(s=>`<button type="button" data-qstep="${s}" class="${qwCfg(exId).step===s?'on':''}">${s}</button>`).join('')}</div></div></div>`:''}<div class="qrow" id="qw">${qwFor(exId).map(v=>`<button type="button" data-q="w" data-v="${v}" class="${num(inW)===v?'on':''}">${v}</button>`).join('')}</div></div>`}
+      <div><small>Step (lb)</small><div class="qsteps">${[2.5,5,10,15].map(s=>`<button type="button" data-qstep="${s}" class="${qwCfg(exId).step===s?'on':''}">${s}</button>`).join('')}</div></div><div class="qset">${(()=>{const cw=num(inW),lw=lastW(exId);
+        return `<button type="button" class="g" data-qstart="${cw}"${cw>0?'':' disabled'}>Start at current${cw>0?' ('+cw+')':''}</button><button type="button" class="g" data-qstart="${lw}"${lw>0?'':' disabled'}>Start at last set${lw>0?' ('+lw+')':''}</button>`})()}</div></div>`:''}<div class="qrow" id="qw">${qwFor(exId).map(v=>`<button type="button" data-q="w" data-v="${v}" class="${num(inW)===v?'on':''}">${v}</button>`).join('')}</div></div>`}
     <div class="quick"><small>Quick ${sec?'seconds':'reps'}</small><div class="qrow" id="qr">${(sec?QS:QR).map(v=>`<button type="button" data-q="r" data-v="${v}" class="${num(inR)===v?'on':''}">${v}</button>`).join('')}</div></div>
     <button class="big" id="addSet">Add set ${cur?cur.sets.length+1:1}</button>
     ${cur?`<div class="dtot"><span>${logDate===today()?'Total today':'Total '+fd(logDate)}</span><b>${bw?cur.sets.reduce((t,x)=>t+x.r,0).toLocaleString()+' '+u:vol(cur).toLocaleString()+' lb'}</b><small>${cur.sets.length} set${cur.sets.length>1?'s':''}${!bw&&cur.sets.some(x=>x.e)?' · each-side sets counted ×2':''}</small></div>`:''}
@@ -651,6 +653,7 @@ $('wbody').addEventListener('click',e=>{
   if(t.id==='restStop'){RT=null;rtSave();rtLoop();renderW();return}
   if(b=t.closest('[data-sw]')){swAct(b.dataset.sw);return}
   if(t.id==='qwEdit'){qwOpen=!qwOpen;renderW();return}
+  if(b=t.closest('[data-qstart]')){const v=num(b.dataset.qstart);if(v>0){setQw({start:v});toast('Quick weights now start at '+v+' lb')}return}
   if(b=t.closest('[data-qstep]')){setQw({step:num(b.dataset.qstep)});return}
   if(t.id==='secToggle'){D.prefs.sec=Object.assign({},D.prefs.sec,{[exId]:!isSec(exId)});put('config/prefs',D.prefs);renderW();return}
   if(t.id==='bwToggle'){D.prefs.bw=Object.assign({},D.prefs.bw,{[exId]:!isBW(exId)});put('config/prefs',D.prefs);renderW();return}
@@ -680,6 +683,7 @@ $('wbody').addEventListener('input',e=>{const t=e.target;
   if(t.id==='lw'){inW=t.value;markQ()}if(t.id==='lr'){inR=t.value;markQ()}
   if(t.id==='ldate'&&t.value){logDate=t.value>today()?today():t.value;renderW()}
   if(['cother','cmin','cdist','cnote','cdate','cmph','cinc'].includes(t.id)){readC();if($('ccalc'))$('ccalc').textContent=tmCalc()}});
+function lastW(id){const ss=sessions(id);for(const s of ss){for(let i=s.sets.length-1;i>=0;i--){if(s.sets[i].w>0)return s.sets[i].w}}return 0}
 function setQw(ch){const c=Object.assign({},qwCfg(exId),ch);c.start=Math.max(0,Math.round(num(c.start)*2)/2);D.prefs.qw=Object.assign({},D.prefs.qw,{[exId]:{start:c.start,step:c.step}});put('config/prefs',D.prefs);renderW()}
 /* stopwatch for timed exercises */
 let SW={start:0,el:0,run:false,ex:null};try{const x=JSON.parse(localStorage.getItem('mwtimer')||'null');if(x)SW=x}catch(e){}
