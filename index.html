@@ -308,7 +308,7 @@ const pd=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
 const fd=(s,o)=>pd(s).toLocaleDateString('en-US',o||{month:'short',day:'numeric'});
 const ago=s=>{const n=Math.round((pd(today())-pd(s))/864e5);return n===0?'today':n===1?'yesterday':n<0?'upcoming':n+' days ago'};
 const num=v=>{const n=parseFloat(v);return isFinite(n)?n:0};
-const setTxt=(s,u)=>s.w>0?s.w+(s.e?' ea':'')+' × '+s.r:s.r+' '+(u||'reps');
+const setTxt=(s,u)=>s.w>0?s.w+(s.p==='112'?' 1-1-2':s.e?' ea':'')+' × '+s.r:s.r+' '+(u||'reps');
 
 const GROUPS=[
  ['chest','Chest',['Barbell bench press','Incline dumbbell press','Dumbbell bench press','Machine chest press','Cable fly','Push-ups','Dips']],
@@ -385,12 +385,15 @@ const exName=id=>{const l=D.lifts[id];if(l&&l.name)return l.name;for(const g of 
 const groupOf=id=>{const l=D.lifts[id];if(l&&l.group)return GROUPS.find(g=>g.id===gidOf(l.group));return GROUPS.find(g=>g.ex.some(e=>e.id===id))};
 const sessions=id=>((D.lifts[id]||{}).sessions||[]).filter(s=>s.sets&&s.sets.length).slice().sort((a,b)=>b.date.localeCompare(a.date));
 const top=s=>s.sets.reduce((m,x)=>x.w>m.w||(x.w===m.w&&x.r>m.r)?x:m,s.sets[0]);
-const vol=s=>s.sets.reduce((t,x)=>t+x.w*(x.e?2:1)*x.r,0);
+const vol=s=>s.sets.reduce((t,x)=>t+x.w*wmul(x)*x.r,0);
 const FEELS=[['easy','Easy'],['right','Just right'],['hard','Hard']],FL={easy:'Easy',right:'Just right',hard:'Hard'};
 const feelTag=f=>FL[f]?`<span class="ft ft-${f}">${FL[f]}</span>`:'';
 const feelPick=(cur,attr)=>`<div class="fp" role="group" aria-label="How did it feel">${FEELS.map(([v,t])=>`<button type="button" ${attr}="${v}" class="f-${v}${cur===v?' on':''}" aria-pressed="${cur===v}">${t}</button>`).join('')}</div>`;
 const EACH=['biceps-hammer-curl','shoulders-lateral-raise','shoulders-rear-delt-fly','legs-walking-lunges','legs-bulgarian-split-squat'];
-const isEach=id=>{const o=(D.prefs.each||{})[id];if(o!==undefined)return !!o;return EACH.includes(id)||/dumbbell/i.test(exName(id))&&!/goblet/i.test(exName(id))};
+const isEach0=id=>{const o=(D.prefs.each||{})[id];if(o!==undefined)return !!o;return EACH.includes(id)||/dumbbell/i.test(exName(id))&&!/goblet/i.test(exName(id))};
+const wmode=id=>{const m=(D.prefs.wm||{})[id];return m==='total'||m==='each'||m==='112'?m:(isEach0(id)?'each':'total')};
+const isEach=id=>wmode(id)!=='total';
+const wmul=x=>x.p==='112'?4:x.e?2:1;
 
 function renderW(){renderMain();$('wbody').insertAdjacentHTML('beforeend',summary())}
 /* workout clock */
@@ -454,7 +457,7 @@ function renderMain(){
   <h2>${esc(exName(exId))}</h2>
   <div class="logcard">
     <div class="dt"><label for="ldate" style="margin:0">Date</label><input type="date" id="ldate" value="${logDate}" max="${today()}">${logDate!==today()?'<button class="g" id="toToday">Today</button>':''}</div>
-    ${bw?'':`<div class="erow"><span>Weight is</span><span class="et" role="group" aria-label="Weight is"><button type="button" data-each="0" class="${ea?'':'on'}" aria-pressed="${!ea}">Total</button><button type="button" data-each="1" class="${ea?'on':''}" aria-pressed="${ea}">Each</button></span><span class="eh">${ea?'per hand / side':'the whole load'}</span></div>`}
+    ${bw?'':`<div class="erow"><span>Weight is</span><span class="et" role="group" aria-label="Weight is">${[['total','Total'],['each','Each'],['112','1-1-2']].map(([k,t])=>`<button type="button" data-wm="${k}" class="${wmode(exId)===k?'on':''}" aria-pressed="${wmode(exId)===k}">${t}</button>`).join('')}</span><span class="eh">${{total:'the whole load',each:'per hand / side',['112']:'one side, other side, both · weight per dumbbell'}[wmode(exId)]}</span></div>`}
     ${sec?swHtml():''}
     <div class="entry${bw?' one':''}" style="margin-top:12px">
       ${bw?'':`<div class="stp"><small>Weight (lb${ea?' each':''})</small><div><button type="button" data-st="w" data-d="-5" aria-label="Minus 5 lb">−</button><input id="lw" inputmode="decimal" value="${esc(inW)}" placeholder="0" aria-label="Weight in pounds"><button type="button" data-st="w" data-d="5" aria-label="Plus 5 lb">+</button></div><button type="button" class="plus15" data-st="w" data-d="2.5" aria-label="Add 2.5 pounds">+2.5 lb</button></div>`}
@@ -466,8 +469,8 @@ function renderMain(){
         return `<button type="button" class="g" data-qstart="${cw}"${cw>0?'':' disabled'}>Start at current${cw>0?' ('+cw+')':''}</button><button type="button" class="g" data-qstart="${lw}"${lw>0?'':' disabled'}>Start at last set${lw>0?' ('+lw+')':''}</button>`})()}</div></div>`:''}<div class="qrow" id="qw">${qwFor(exId).map(v=>`<button type="button" data-q="w" data-v="${v}" class="${num(inW)===v?'on':''}">${v}</button>`).join('')}</div></div>`}
     <div class="quick"><small>Quick ${sec?'seconds':'reps'}</small><div class="qrow" id="qr">${(sec?QS:QR).map(v=>`<button type="button" data-q="r" data-v="${v}" class="${num(inR)===v?'on':''}">${v}</button>`).join('')}</div></div>
     <button class="big" id="addSet">Add set ${cur?cur.sets.length+1:1}</button>
-    ${cur?`<div class="dtot"><span>${logDate===today()?'Total today':'Total '+fd(logDate)}</span><b>${bw?cur.sets.reduce((t,x)=>t+x.r,0).toLocaleString()+' '+u:vol(cur).toLocaleString()+' lb'}</b><small>${cur.sets.length} set${cur.sets.length>1?'s':''}${!bw&&cur.sets.some(x=>x.e)?' · each-side sets counted ×2':''}</small></div>`:''}
-    <ol class="sets" style="margin-top:14px">${cur?cur.sets.map((s,i)=>`<li class="${i===lastAdded?'new':''}"><span class="n">${i+1}</span><span class="v">${s.w>0?s.w+' <small>lb'+(s.e?' each':'')+'</small> × ':''}${s.r} <small>${unit(exId)}</small></span><button class="rm" data-rms="${i}" aria-label="Delete set ${i+1}">✕</button></li>`).join(''):''}</ol>
+    ${cur?`<div class="dtot"><span>${logDate===today()?'Total today':'Total '+fd(logDate)}</span><b>${bw?cur.sets.reduce((t,x)=>t+x.r,0).toLocaleString()+' '+u:vol(cur).toLocaleString()+' lb'}</b><small>${cur.sets.length} set${cur.sets.length>1?'s':''}${!bw&&cur.sets.some(x=>x.e)?' · '+[cur.sets.some(x=>x.e&&x.p!=='112')?'each-side sets counted ×2':'',cur.sets.some(x=>x.p==='112')?'1-1-2 sets counted ×4':''].filter(Boolean).join(' · '):''}</small></div>`:''}
+    <ol class="sets" style="margin-top:14px">${cur?cur.sets.map((s,i)=>`<li class="${i===lastAdded?'new':''}"><span class="n">${i+1}</span><span class="v">${s.w>0?s.w+' <small>lb'+(s.p==='112'?' 1-1-2':s.e?' each':'')+'</small> × ':''}${s.r} <small>${unit(exId)}</small></span><button class="rm" data-rms="${i}" aria-label="Delete set ${i+1}">✕</button></li>`).join(''):''}</ol>
     ${cur?`<div class="feel"><small>How did it feel?</small>${feelPick(cur.feel,'data-feel')}</div>
     <div class="snote"><label for="snote">Note <span id="sncount">${(cur.note||'').length}/100</span></label><input type="text" id="snote" maxlength="100" value="${esc(cur.note||'')}" placeholder="e.g. felt strong, grip slipping, try 50 next time" autocomplete="off" enterkeyhint="done"></div>`:''}
     ${cur?'':'<p class="nosets">No sets yet for '+(logDate===today()?'today':fd(logDate,{weekday:'short',month:'short',day:'numeric'}))+'.</p>'}
@@ -544,7 +547,7 @@ function renderTrends(B){
 }
 const csvCell=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
 function buildCsv(){const rows=[['Type','Date','Muscle group','Exercise','Set','Weight (lb)','Weight is','Reps','Seconds','Minutes','Distance (mi)','Treadmill pace (mph)','Incline (%)','Felt','Note']];
-  const L=[];Object.entries(D.lifts).forEach(([id,l])=>{const g=groupOf(id),sec=isSec(id);(l.sessions||[]).forEach(s=>(s.sets||[]).forEach((x,i)=>L.push([s.date,i,['Lift',s.date,g?g.name:'',l.name||exName(id),i+1,x.w||'',x.w?(x.e?'each':'total'):'',sec?'':x.r,sec?x.r:'','','','','',FL[s.feel]||'',i===0?(s.note||''):'']])))});
+  const L=[];Object.entries(D.lifts).forEach(([id,l])=>{const g=groupOf(id),sec=isSec(id);(l.sessions||[]).forEach(s=>(s.sets||[]).forEach((x,i)=>L.push([s.date,i,['Lift',s.date,g?g.name:'',l.name||exName(id),i+1,x.w||'',x.w?(x.p==='112'?'1-1-2':x.e?'each':'total'):'',sec?'':x.r,sec?x.r:'','','','','',FL[s.feel]||'',i===0?(s.note||''):'']])))});
   L.sort((a,b)=>a[0].localeCompare(b[0])||a[2][3].localeCompare(b[2][3])||a[1]-b[1]).forEach(r=>rows.push(r[2]));
   WK().filter(w=>w.start).forEach(w=>{const hm=ts=>{const x=new Date(ts);return String(x.getHours()).padStart(2,'0')+':'+String(x.getMinutes()).padStart(2,'0')};rows.push(['Workout',w.date,'','','','','','','',Math.max(1,Math.round((wkEnd(w)-w.start)/60000)),'','','','',hm(w.start)+'-'+hm(wkEnd(w))+(w.auto?' auto':'')])});
   (D.cardio.entries||[]).slice().sort((a,b)=>a.date.localeCompare(b.date)).forEach(e=>rows.push(['Cardio',e.date,'',e.act,'','','','','',e.mins,e.dist,e.tm?e.mph:'',e.tm?e.incline:'',FL[e.feel]||'',e.note]));
@@ -574,7 +577,7 @@ function importCsv(text){const rows=parseCsv(text);if(!rows.length)throw new Err
     if(type==='lift'){const name=g(r,'ex');if(!name)return;let id=byName[name.toLowerCase()];
       if(!id){const gn=g(r,'grp').toLowerCase(),G=GROUPS.find(x=>x.name.toLowerCase()===gn)||(/^(legs \(quads\)|hamstrings & glutes|calves)$/.test(gn)?GROUPS.find(x=>x.id==='legs'):null)||GROUPS.find(x=>x.id==='core');id='c-'+uid();D.lifts[id]={name,group:G.id,custom:true,sessions:[]};byName[name.toLowerCase()]=id}
       const sec=g(r,'s'),reps=sec!==''?num(sec):num(g(r,'r')),w=num(g(r,'w'));if(!(reps>0))return;
-      const k=id+'|'+date,S0=sess[k]||(sess[k]={id,date,sets:[],sec:false,feel:''});const set={w,r:reps,n:num(g(r,'set'))};if(w>0&&g(r,'wis').toLowerCase()==='each')set.e=true;
+      const k=id+'|'+date,S0=sess[k]||(sess[k]={id,date,sets:[],sec:false,feel:''});const set={w,r:reps,n:num(g(r,'set'))};{const wi=g(r,'wis').toLowerCase();if(w>0&&(wi==='each'||wi==='1-1-2'))set.e=true;if(w>0&&wi==='1-1-2')set.p='112'}
       S0.sets.push(set);if(sec!=='')S0.sec=true;const f=FEELR[g(r,'felt').toLowerCase()];if(f)S0.feel=f;const nn=g(r,'note');if(nn&&!S0.note)S0.note=nn.slice(0,100);nl++}
     else if(type==='workout'){const m=/^(\d\d):(\d\d)-(\d\d):(\d\d)( auto)?$/.exec(g(r,'note'));if(!m)return;const [y,mo,dd]=date.split('-').map(Number);
       const st=new Date(y,mo-1,dd,+m[1],+m[2]).getTime();let en=new Date(y,mo-1,dd,+m[3],+m[4]).getTime();if(en<st)en+=864e5;if(en===st)en+=60000;
@@ -583,7 +586,7 @@ function importCsv(text){const rows=parseCsv(text);if(!rows.length)throw new Err
       const e={id:uid(),date,act,mins,dist:g(r,'d')?num(g(r,'d')):'',note:g(r,'note'),ts:Date.now()};const p=g(r,'p');
       if(p){e.tm=true;e.mph=num(p);e.incline=num(g(r,'inc'))}const f=FEELR[g(r,'felt').toLowerCase()];if(f)e.feel=f;cardio.push(e)}});
   Object.values(sess).forEach(S0=>{const L=D.lifts[S0.id]||(D.lifts[S0.id]={name:exName(S0.id),group:(groupOf(S0.id)||GROUPS[0]).id,sessions:[]});L.sessions=L.sessions||[];
-    const sets=S0.sets.sort((a,b)=>a.n-b.n).map(x=>{const o={w:x.w,r:x.r};if(x.e)o.e=true;return o});
+    const sets=S0.sets.sort((a,b)=>a.n-b.n).map(x=>{const o={w:x.w,r:x.r};if(x.e)o.e=true;if(x.p)o.p=x.p;return o});
     const ex=L.sessions.find(x=>x.date===S0.date),ns={date:S0.date,sets,ts:ex&&ex.ts||0};if(S0.feel)ns.feel=S0.feel;if(S0.note)ns.note=S0.note;
     if(ex)Object.assign(ex,ns);else L.sessions.push(ns);
     if(S0.sec&&!isSec(S0.id))D.prefs.sec=Object.assign({},D.prefs.sec,{[S0.id]:true});
@@ -642,7 +645,7 @@ $('wbody').addEventListener('click',e=>{
     if(D.lifts[id]&&D.lifts[id].custom){D.lifts[id].removed=true;saveLift(id);renderW();toast('Removed '+name,()=>{delete D.lifts[id].removed;saveLift(id);renderW()})}
     else{D.prefs.hidden=hidden().concat(id);put('config/prefs',D.prefs);renderW();toast('Removed '+name,()=>{D.prefs.hidden=hidden().filter(h=>h!==id);put('config/prefs',D.prefs);renderW()})}
     return}
-  if(b=t.closest('[data-each]')){D.prefs.each=Object.assign({},D.prefs.each,{[exId]:b.dataset.each==='1'});put('config/prefs',D.prefs);renderW();return}
+  if(b=t.closest('[data-wm]')){D.prefs.wm=Object.assign({},D.prefs.wm,{[exId]:b.dataset.wm});put('config/prefs',D.prefs);renderW();return}
   if(b=t.closest('[data-feel]')){const L=D.lifts[exId],s=L&&L.sessions.find(x=>x.date===logDate);if(!s)return;const v=b.dataset.feel;
     if(s.feel===v)delete s.feel;else s.feel=v;saveLift(exId);renderW();return}
   if(b=t.closest('[data-cfeel]')){readC();cFeel=cFeel===b.dataset.cfeel?'':b.dataset.cfeel;renderW();return}
@@ -664,7 +667,7 @@ $('wbody').addEventListener('click',e=>{
     if(r<=0){toast('Enter reps first');$('lr').focus();return}
     const L=D.lifts[exId]||(D.lifts[exId]={name:exName(exId),group:groupOf(exId).id,sessions:[]});
     L.sessions=L.sessions||[];let s=L.sessions.find(x=>x.date===logDate);if(!s){s={date:logDate,sets:[],ts:Date.now()};L.sessions.push(s)}
-    const set={w,r};if(w>0&&isEach(exId))set.e=true;s.sets.push(set);lastAdded=s.sets.length-1;if(logDate===today())wkTouch();if(restOn()){RT={start:Date.now(),ex:exId,n:s.sets.length};rtSave();rtLoop()}inW=w?String(w):'';inR=String(r);saveLift(exId);renderW();lastAdded=-1;return}
+    const set={w,r};if(w>0&&isEach(exId)){set.e=true;if(wmode(exId)==='112')set.p='112'}s.sets.push(set);lastAdded=s.sets.length-1;if(logDate===today())wkTouch();if(restOn()){RT={start:Date.now(),ex:exId,n:s.sets.length};rtSave();rtLoop()}inW=w?String(w):'';inR=String(r);saveLift(exId);renderW();lastAdded=-1;return}
   if(b=t.closest('[data-rms]')){const L=D.lifts[exId],s=L.sessions.find(x=>x.date===logDate),i=+b.dataset.rms,old=s.sets[i];
     s.sets.splice(i,1);if(!s.sets.length)L.sessions=L.sessions.filter(x=>x!==s);saveLift(exId);renderW();
     toast('Set deleted',()=>{let s2=L.sessions.find(x=>x.date===logDate);if(!s2){s2={date:logDate,sets:[]};L.sessions.push(s2)}s2.sets.splice(i,0,old);saveLift(exId);renderW()});return}
@@ -814,7 +817,7 @@ function cloudPut(path,body){if(!user||!fb)return;const q=CQ[path]||(CQ[path]={}
   q.t=setTimeout(()=>{const b=q.body;delete CQ[path];syncState='saving';setStatus();
     fb.F.setDoc(fb.F.doc(fb.f,fpath(path)),b).then(()=>{if(!Object.keys(CQ).length){syncState='ok';setStatus()}}).catch(syncErr)},500)}
 function syncErr(e){syncState=e&&e.code==='permission-denied'?'denied':'error';setStatus()}
-function mergePrefs(c,l){const o=Object.assign({},l,c);['bw','sec','each','order','qw'].forEach(k=>{if(l[k]||c[k])o[k]=Object.assign({},l[k],c[k])});
+function mergePrefs(c,l){const o=Object.assign({},l,c);['bw','sec','each','order','qw','wm'].forEach(k=>{if(l[k]||c[k])o[k]=Object.assign({},l[k],c[k])});
   o.hidden=[...new Set([...(l.hidden||[]),...(c.hidden||[])])];return o}
 async function startSync(){const {F,f}=fb,base='users/'+user.uid;syncState='syncing';setStatus();
   try{const flag='mwsync-'+user.uid;
